@@ -128,6 +128,7 @@
         <button class="mini" id="addEvent" title="Termin hinzufügen">+</button>
       </h2>
       <div class="schicht" id="schicht" style="display:none"></div>
+      <div class="schicht" id="muell" style="display:none"></div>
       <ul class="events" id="events"></ul>
     </section>
 
@@ -226,6 +227,7 @@
         if (!res.ok) throw 0;
         zeigeTermine(await res.json());
         zeigeSchicht();
+        zeigeMuell();
       } catch (e) {
         document.getElementById("events").innerHTML = '<li class="empty">Verbindung zur Datenbank fehlt noch…</li>';
         document.getElementById("count").textContent = "";
@@ -295,6 +297,33 @@
       el.style.display = "flex"; el.style.borderLeftColor = s[1];
       el.innerHTML = '<span class="punkt" style="background:' + s[1] + '"></span>' +
         "<span>" + s[0] + " " + prefix + ": <b>" + s[2] + "</b>" + (zeit ? " ab " + zeit : "") + "</span>";
+    }
+
+    // ===================== MÜLLKALENDER =====================
+    let muellDaten = null;
+    const MUELL_FARBE = { "Gelber Sack": "#e4d21a", "Restmüll": "#9aa0a6", "Biomüll": "#b5702f", "Altpapier": "#2f7fd1" };
+    async function ladeMuell() {
+      try { const r = await fetch("muell-egweil.json"); if (r.ok) muellDaten = await r.json(); } catch (e) {}
+      zeigeMuell();
+    }
+    function zeigeMuell() {
+      const el = document.getElementById("muell"); if (!el) return;
+      if (!muellDaten) { el.style.display = "none"; return; }
+      const dots = (arr) => arr.map(t =>
+        '<span class="punkt" style="background:' + (MUELL_FARBE[t] || "#888") + '"></span>&nbsp;' + t).join(" &nbsp;·&nbsp; ");
+      const heute = heuteISO();
+      if (muellDaten[heute]) {
+        el.style.display = "flex"; el.style.borderLeftColor = MUELL_FARBE[muellDaten[heute][0]] || "#888";
+        el.innerHTML = "<span>🗑️ <b>Heute rausstellen:</b> " + dots(muellDaten[heute]) + "</span>"; return;
+      }
+      const keys = Object.keys(muellDaten).filter(k => k > heute).sort();
+      if (!keys.length) { el.style.display = "none"; return; }
+      const k = keys[0], d = new Date(k);
+      const m = new Date(); m.setDate(m.getDate() + 1);
+      const morgenISO = m.getFullYear() + "-" + pad(m.getMonth() + 1) + "-" + pad(m.getDate());
+      const label = k === morgenISO ? "Morgen" : d.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short" });
+      el.style.display = "flex"; el.style.borderLeftColor = MUELL_FARBE[muellDaten[k][0]] || "#888";
+      el.innerHTML = "<span>🗑️ <b>" + label + ":</b> " + dots(muellDaten[k]) + "</span>";
     }
 
     // ===================== AQUARIUM =====================
@@ -732,6 +761,7 @@
     tick(); setInterval(tick, 1000);
     ladeTermine(); setInterval(ladeTermine, 60000);
     ladeSchichtDaten();
+    ladeMuell();
     setInterval(() => location.reload(), 60*60*1000);
     wach();
   </script>
