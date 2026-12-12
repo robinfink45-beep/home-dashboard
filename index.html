@@ -53,6 +53,13 @@
       font-size: 36px; line-height: 1; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,.4);
     }
     .add-btn:active { transform: scale(.95); }
+    .aqua-btn {
+      position: absolute; left: 22px; bottom: 22px; height: 56px; padding: 0 20px;
+      border-radius: 28px; background: #0a3550; color: #eaf4ff; border: 1px solid rgba(255,255,255,.12);
+      font-size: 22px; cursor: pointer; display: flex; align-items: center; gap: 8px;
+    }
+    .aqua-btn span { font-size: 16px; }
+    .aqua-btn:active { transform: scale(.96); }
 
     /* Formular-Overlay */
     .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.6);
@@ -95,6 +102,7 @@
   <section class="right">
     <h2>Heute <span class="count" id="count"></span></h2>
     <ul class="events" id="events"></ul>
+    <button class="aqua-btn" id="aquaBtn" title="Aquarium">🐠 <span>Aquarium</span></button>
     <button class="add-btn" id="addBtn" title="Termin hinzufügen">+</button>
   </section>
 
@@ -228,6 +236,19 @@
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") { bildschirmWach(); ladeTermine(); }
     });
+
+    // ---------- Aquarium öffnen + Bildschirmschoner ----------
+    document.getElementById("aquaBtn").onclick = () => { location.href = "aquarium.html"; };
+
+    // Nach 2 Minuten ohne Berührung startet das Aquarium von selbst
+    let letzteAktion = Date.now();
+    ["pointerdown", "keydown", "touchstart"].forEach(ev =>
+      document.addEventListener(ev, () => { letzteAktion = Date.now(); }));
+    setInterval(() => {
+      if (Date.now() - letzteAktion > 120000 && !overlay.classList.contains("show")) {
+        location.href = "aquarium.html";
+      }
+    }, 5000);
 
     // ---------- Start ----------
     tick();
