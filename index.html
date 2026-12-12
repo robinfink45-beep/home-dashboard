@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Zuhause</title>
+  <style>
+    /* ---- Grundlayout ---- */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --line: #222a35;
+      --text: #e6edf3;
+      --muted: #8b98a5;
+      --accent: #4aa8ff;
+    }
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, "Segoe UI", Roboto, system-ui, sans-serif;
+      overflow: hidden;
+      -webkit-user-select: none; user-select: none;
+    }
+    body {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 24px;
+      padding: 32px;
+    }
+
+    /* ---- Linke Seite: Uhr + Datum ---- */
+    .left { display: flex; flex-direction: column; justify-content: center; }
+    .greeting { font-size: 2vw; color: var(--muted); margin-bottom: 8px; }
+    .clock { font-size: 12vw; font-weight: 700; line-height: 1; letter-spacing: -2px; }
+    .clock .sec { font-size: 4vw; color: var(--accent); vertical-align: super; }
+    .date { font-size: 2.4vw; color: var(--muted); margin-top: 12px; text-transform: capitalize; }
+
+    /* ---- Rechte Seite: Heute ---- */
+    .right {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 28px 30px;
+      display: flex; flex-direction: column;
+    }
+    .right h2 { font-size: 2.2vw; margin-bottom: 18px; display: flex; align-items: baseline; gap: 12px; }
+    .right h2 .count { font-size: 1.2vw; color: var(--muted); font-weight: 400; }
+    .events { list-style: none; overflow-y: auto; flex: 1; }
+    .event {
+      display: flex; align-items: center; gap: 18px;
+      padding: 16px 0; border-bottom: 1px solid var(--line);
+    }
+    .event:last-child { border-bottom: none; }
+    .event .time { font-size: 2vw; font-weight: 600; min-width: 4.5em; color: var(--accent); }
+    .event .time.allday { color: var(--muted); font-size: 1.3vw; }
+    .event .body { flex: 1; }
+    .event .title { font-size: 1.8vw; }
+    .event .who { font-size: 1.1vw; color: var(--muted); margin-top: 2px; }
+    .empty { color: var(--muted); font-size: 1.6vw; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <!-- Linke Seite: Begrueszung, Uhr, Datum -->
+  <section class="left">
+    <div class="greeting" id="greeting">Hallo</div>
+    <div class="clock" id="clock">--:--</div>
+    <div class="date" id="date"></div>
+  </section>
+
+  <!-- Rechte Seite: Was heute ansteht -->
+  <section class="right">
+    <h2>Heute <span class="count" id="count"></span></h2>
+    <ul class="events" id="events"></ul>
+  </section>
+
+  <script>
+    // ============================================================
+    //  Beispiel-Termine (Etappe 1).
+    //  In Etappe 2 kommen diese aus der Datenbank statt von hier.
+    //  Format: { time: "HH:MM" oder null (ganztaegig), title, who }
+    // ============================================================
+    const BEISPIEL_TERMINE = [
+      { time: null,    title: "Mülltonne rausstellen (Bio)", who: "Robin" },
+      { time: "09:30", title: "Zahnarzt", who: "Freundin" },
+      { time: "18:00", title: "Einkaufen", who: "zusammen" },
+      { time: "20:15", title: "Kino", who: "zusammen" },
+    ];
+
+    // ---- Uhr + Datum ----
+    function tick() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      const ss = String(now.getSeconds()).padStart(2, "0");
+      document.getElementById("clock").innerHTML =
+        hh + ":" + mm + '<span class="sec">' + ss + "</span>";
+
+      document.getElementById("date").textContent =
+        now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+
+      const h = now.getHours();
+      const gruss = h < 11 ? "Guten Morgen" : h < 18 ? "Schönen Tag" : "Guten Abend";
+      document.getElementById("greeting").textContent = gruss;
+    }
+
+    // ---- Heute-Liste zeichnen ----
+    function zeigeTermine(termine) {
+      const liste = document.getElementById("events");
+      const count = document.getElementById("count");
+      liste.innerHTML = "";
+
+      if (termine.length === 0) {
+        liste.innerHTML = '<li class="empty">Heute steht nichts an – frei! 🌟</li>';
+        count.textContent = "";
+        return;
+      }
+
+      // ganztaegige zuerst, dann nach Uhrzeit sortieren
+      termine.sort((a, b) => (a.time || "").localeCompare(b.time || ""));
+
+      count.textContent = "· " + termine.length + (termine.length === 1 ? " Termin" : " Termine");
+
+      for (const t of termine) {
+        const li = document.createElement("li");
+        li.className = "event";
+        const zeit = t.time
+          ? '<span class="time">' + t.time + "</span>"
+          : '<span class="time allday">ganztägig</span>';
+        li.innerHTML = zeit +
+          '<div class="body"><div class="title">' + t.title + "</div>" +
+          '<div class="who">' + t.who + "</div></div>";
+        liste.appendChild(li);
+      }
+    }
+
+    // ---- Start ----
+    tick();
+    setInterval(tick, 1000);
+    zeigeTermine(BEISPIEL_TERMINE);
+  </script>
+</body>
+</html>
