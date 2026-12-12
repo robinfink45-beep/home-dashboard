@@ -56,6 +56,12 @@
     .event .who { font-size: 1vw; color: var(--muted); margin-top: 2px; }
     .event .del { color: var(--muted); font-size: 1.5vw; padding: 0 6px; cursor: pointer; opacity: .5; }
     .empty { color: var(--muted); font-size: 1.4vw; margin-top: 16px; }
+    .schicht { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 11px 14px;
+      background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); border-left-width: 4px;
+      border-radius: 12px; font-size: 1.25vw; }
+    .schicht .punkt { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+    .schicht b { font-weight: 600; }
+    @media (max-width: 640px) { .schicht { font-size: 4vw; } }
 
     /* dezenter Fisch-Hinzufügen-Knopf unten links */
     .fishAdd { position: absolute; left: 4vw; bottom: 4vh; pointer-events: auto;
@@ -121,6 +127,7 @@
       <h2>Heute <span class="count" id="count"></span>
         <button class="mini" id="addEvent" title="Termin hinzufügen">+</button>
       </h2>
+      <div class="schicht" id="schicht" style="display:none"></div>
       <ul class="events" id="events"></ul>
     </section>
 
@@ -218,6 +225,7 @@
         const res = await fetch("/api/events?date=" + heuteISO());
         if (!res.ok) throw 0;
         zeigeTermine(await res.json());
+        zeigeSchicht();
       } catch (e) {
         document.getElementById("events").innerHTML = '<li class="empty">Verbindung zur Datenbank fehlt noch…</li>';
         document.getElementById("count").textContent = "";
@@ -256,6 +264,37 @@
       await fetch("/api/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       evOverlay.classList.remove("show"); ladeTermine();
     };
+
+    // ===================== MERLES SCHICHT =====================
+    let schichtDaten = null;
+    const SCHICHT_STIL = {
+      "Früh":   ["🌅", "#f5a623", "Frühschicht"],
+      "Spät":   ["🌇", "#a06bff", "Spätschicht"],
+      "Nacht":  ["🌙", "#36508f", "Nachtschicht"],
+      "Tag":    ["☀️", "#4aa8ff", "Tagschicht"],
+      "Frei":   ["🟢", "#45c17a", "frei"],
+      "Urlaub": ["🏖️", "#ff7e6b", "Urlaub"],
+    };
+    async function ladeSchichtDaten() {
+      try { const r = await fetch("merle-schichten.json"); if (r.ok) schichtDaten = await r.json(); } catch (e) {}
+      zeigeSchicht();
+    }
+    function zeigeSchicht() {
+      const el = document.getElementById("schicht"); if (!el) return;
+      if (!schichtDaten) { el.style.display = "none"; return; }
+      const heute = heuteISO();
+      let eintrag = schichtDaten[heute], prefix = "Merle heute";
+      if (!eintrag) {
+        const keys = Object.keys(schichtDaten).filter(k => k >= heute).sort();
+        if (keys.length) { eintrag = schichtDaten[keys[0]];
+          const d = new Date(keys[0]); prefix = "Merle ab " + d.toLocaleDateString("de-DE", { day: "numeric", month: "short" }); }
+      }
+      if (!eintrag) { el.style.display = "none"; return; }
+      const s = SCHICHT_STIL[eintrag.label] || ["•", "#4aa8ff", eintrag.label];
+      el.style.display = "flex"; el.style.borderLeftColor = s[1];
+      el.innerHTML = '<span class="punkt" style="background:' + s[1] + '"></span>' +
+        "<span>" + s[0] + " " + prefix + ": <b>" + s[2] + "</b></span>";
+    }
 
     // ===================== AQUARIUM =====================
     const cv = document.getElementById("tank"), ctx = cv.getContext("2d");
@@ -691,6 +730,7 @@
     document.addEventListener("visibilitychange", () => { if (document.visibilityState==="visible"){ wach(); ladeTermine(); } });
     tick(); setInterval(tick, 1000);
     ladeTermine(); setInterval(ladeTermine, 60000);
+    ladeSchichtDaten();
     setInterval(() => location.reload(), 60*60*1000);
     wach();
   </script>
