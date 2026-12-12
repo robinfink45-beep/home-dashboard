@@ -264,6 +264,46 @@
     addEventListener("resize", resize); resize();
     const SAND = () => H - 60;
 
+    // Tag/Nacht (0 = Tag, 1 = Nacht)
+    let nachtF = 0;
+    function nachtFaktor() {
+      const h = new Date().getHours() + new Date().getMinutes() / 60;
+      if (h >= 21 || h < 5) return 1;
+      if (h >= 20 && h < 21) return h - 20;      // abends dunkler werden
+      if (h >= 5 && h < 6) return 1 - (h - 5);   // morgens heller werden
+      return 0;
+    }
+
+    // Krabbe am Boden
+    let krabbe = { x: 0, dir: 1, v: 0.6, beiner: 0, pause: 0 };
+    function updateKrabbe() {
+      const b = SAND();
+      krabbe.beiner += 0.2;
+      if (krabbe.pause > 0) krabbe.pause--;
+      else {
+        krabbe.x += krabbe.v * krabbe.dir;
+        if (krabbe.x < 40) krabbe.dir = 1;
+        if (krabbe.x > W - 40) krabbe.dir = -1;
+        if (Math.random() < 0.004) krabbe.pause = 60 + Math.random() * 120;
+        if (Math.random() < 0.002) krabbe.dir *= -1;
+      }
+      const x = Math.max(40, Math.min(W - 40, krabbe.x)), y = b - 8;
+      ctx.save(); ctx.translate(x, y); ctx.lineCap = "round";
+      ctx.strokeStyle = "#b5402f"; ctx.lineWidth = 3;
+      for (let i = -1; i <= 1; i++) { const off = Math.sin(krabbe.beiner + i) * 3;
+        ctx.beginPath(); ctx.moveTo(i*6,-2); ctx.lineTo(i*6-12, 6+off); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(i*6,-2); ctx.lineTo(i*6+12, 6-off); ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(-10,-2); ctx.lineTo(-20,-9); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(10,-2); ctx.lineTo(20,-9); ctx.stroke();
+      ctx.fillStyle = "#c0392b"; ctx.beginPath(); ctx.arc(-22,-10,5,0,6.2832); ctx.fill(); ctx.beginPath(); ctx.arc(22,-10,5,0,6.2832); ctx.fill();
+      ctx.fillStyle = "#d14836"; ctx.beginPath(); ctx.ellipse(0,-4,14,10,0,0,6.2832); ctx.fill();
+      ctx.strokeStyle = "#d14836"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-5,-12); ctx.lineTo(-5,-18); ctx.stroke(); ctx.beginPath(); ctx.moveTo(5,-12); ctx.lineTo(5,-18); ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(-5,-19,2.5,0,6.2832); ctx.fill(); ctx.beginPath(); ctx.arc(5,-19,2.5,0,6.2832); ctx.fill();
+      ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(-5,-19,1.2,0,6.2832); ctx.fill(); ctx.beginPath(); ctx.arc(5,-19,1.2,0,6.2832); ctx.fill();
+      ctx.restore();
+    }
+
     let fische = [], futter = [], pflanzen = [], blasen = [], deko = [], schiff = null, hoehle = null, gaffUhr = false, gaffKal = false;
     function bauePflanzen() {
       pflanzen = []; const n = Math.max(9, Math.floor(W/95));
@@ -456,7 +496,23 @@
       f.wob += 0.15; f.hunger = Math.min(1, (f.hunger || 0) + 0.000002);
       f.mouth = Math.max(0, (f.mouth || 0) - 0.05); // Maul schliesst langsam
       const c = charOf(f);
-      const tempo = (1 + (f.hunger || 0) * 0.8) * c.speed;
+      const tempo = (1 + (f.hunger || 0) * 0.8) * c.speed * (1 - 0.45 * nachtF);
+
+      // Reaktion auf Antippen: schüchtern flieht, mutig kommt hin
+      if (f.state === "fliehen") {
+        if (now > f.timer) { f.state = null; neuerKurs(f); }
+        else { const a = Math.atan2(f.y - f.ty, f.x - f.tx);
+          f.x += Math.cos(a)*3.4; f.y += Math.sin(a)*3.4; f.dir = Math.cos(a) >= 0 ? 1 : -1;
+          if (f.x<30) f.x=30; if (f.x>W-30) f.x=W-30; if (f.y<50) f.y=50; if (f.y>SAND()-25) f.y=SAND()-25;
+          zeichneFischAuf(ctx, f, 1); return; }
+      }
+      if (f.state === "zumTipp") {
+        if (now > f.timer) { f.state = null; neuerKurs(f); }
+        else { zielAn(f, f.tx, f.ty, 2.3); zeichneFischAuf(ctx, f, 1); return; }
+      }
+
+      // gelegentlich eine Blase pusten
+      if (Math.random() < 0.003) blasen.push({ x: f.x + f.dir*18*f.size, y: f.y, r: 1.5+Math.random()*2, v: 0.6+Math.random()*0.6 });
 
       // Futter hat Vorrang (ausser der Fisch ist gerade im Versteck)
       if (!f.hidden && f.state !== "drin" && futter.length) {
@@ -466,7 +522,8 @@
           freigeben(f);
           if (best < 90) f.mouth = 1;  // Maul auf kurz vorm Futter
           zielAn(f, ziel.x, ziel.y, 1.7 * tempo);
-          if (best < 14) { f.hunger = 0; fuetterPuffer.add(f.id); futter = futter.filter(x => x !== ziel); }
+          if (best < 14) { f.hunger = 0; fuetterPuffer.add(f.id); futter = futter.filter(x => x !== ziel);
+            f.size = Math.min(2.2, (f.size || 1) + 0.03); } // wächst durchs Fressen
           zeichneFischAuf(ctx, f, 1); return;
         }
       }
@@ -497,16 +554,17 @@
           if (f.x < 40 || f.x > W - 40) f.vx *= -1;
           if (f.y < 60) f.y = 60; if (f.y > SAND() - 30) f.y = SAND() - 30;
           if (Math.random() < 0.01) neuerKurs(f);
-          if (Math.random() < c.action) waehleAktion(f, now);
+          if (Math.random() < c.action * (1 - 0.6 * nachtF)) waehleAktion(f, now);
       }
       if (f.state !== "drin" && !f.hidden) zeichneFischAuf(ctx, f, 1);
     }
 
     function frame() {
+      nachtF = nachtFaktor();
       const g = ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,"#0a4a6e"); g.addColorStop(1,"#06283d");
       ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
-      // Lichtstrahlen
-      ctx.save(); ctx.globalAlpha=0.05; ctx.fillStyle="#bfe8ff";
+      // Lichtstrahlen (nachts schwächer)
+      ctx.save(); ctx.globalAlpha=0.05*(1-nachtF); ctx.fillStyle="#bfe8ff";
       for (let i=0;i<3;i++){ const x=(W/3)*i+60; ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x+120,0); ctx.lineTo(x+260,H); ctx.lineTo(x+140,H); ctx.closePath(); ctx.fill(); }
       ctx.restore();
       // Sand
@@ -530,6 +588,8 @@
           ctx.beginPath(); ctx.moveTo(p.x,SAND());
           ctx.quadraticCurveTo(p.x+sway*0.5,SAND()-p.h*0.5,p.x+sway,SAND()-p.h); ctx.stroke(); }
       }
+      // Krabbe am Boden
+      updateKrabbe();
       // Futter
       for (const fo of futter) fo.y += fo.vy; futter = futter.filter(fo => fo.y < SAND());
       ctx.fillStyle="#c98a3a"; for (const fo of futter){ ctx.beginPath(); ctx.arc(fo.x,fo.y,4,0,6.2832); ctx.fill(); }
@@ -541,6 +601,8 @@
       blasen = blasen.filter(b => b.y>-10); while (blasen.length<18) neueBlase();
       ctx.strokeStyle="rgba(255,255,255,.3)"; ctx.lineWidth=1.5;
       for (const b of blasen){ ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,6.2832); ctx.stroke(); }
+      // Nacht-Schleier
+      if (nachtF > 0.01) { ctx.fillStyle = "rgba(4,14,26," + (0.55*nachtF).toFixed(3) + ")"; ctx.fillRect(0,0,W,H); }
       requestAnimationFrame(frame);
     }
     frame();
@@ -554,6 +616,13 @@
         const d = Math.hypot(f.x - mx, f.y - my); if (d < r && d < best) { best = d; hit = f; } }
       if (hit) { zeigeFischInfo(hit); return; }
       futterAb(mx);
+      // Reaktion aufs Antippen je nach Charakter
+      const jetzt = performance.now();
+      for (const f of fische) { if (f.hidden) continue;
+        const d = Math.hypot(f.x - mx, f.y - my); if (d > 220) continue;
+        if (f.charakter === "schüchtern") { f.state = "fliehen"; f.tx = mx; f.ty = my; f.timer = jetzt + 1200; }
+        else if (f.charakter === "mutig") { f.state = "zumTipp"; f.tx = mx; f.ty = my; f.timer = jetzt + 1500; }
+      }
     });
 
     // ---- Fisch-Steckbrief ----

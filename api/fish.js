@@ -46,7 +46,7 @@ export default async function handler(req, res) {
     if (req.method === "POST") {
       const b = req.body || {};
       if (b.action === "feed") {
-        if (b.id) await sql`UPDATE fish SET last_fed = now() WHERE id = ${b.id}`;
+        if (b.id) await sql`UPDATE fish SET last_fed = now(), size = LEAST(COALESCE(size,1) + 0.03, 2.2) WHERE id = ${b.id}`;
         else await sql`UPDATE fish SET last_fed = now()`;
         return res.status(200).json({ ok: true });
       }
