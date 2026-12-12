@@ -233,13 +233,25 @@
     addEventListener("resize", resize); resize();
     const SAND = () => H - 60;
 
-    let fische = [], futter = [], pflanzen = [], blasen = [];
+    let fische = [], futter = [], pflanzen = [], blasen = [], deko = [], gaffer = null;
     function bauePflanzen() {
       pflanzen = []; const n = Math.max(4, Math.floor(W/220));
       for (let i=0;i<n;i++) pflanzen.push({ x:(W/n)*i+40+Math.random()*60, h:80+Math.random()*120,
         farbe:["#2e8b57","#3cb371","#228b22","#5fa85f"][i%4], phase:Math.random()*6.28 });
     }
     bauePflanzen(); addEventListener("resize", bauePflanzen);
+
+    function baueDeko() {
+      deko = [];
+      deko.push({ typ: "statue", x: W * 0.28 });
+      deko.push({ typ: "truhe", x: W * 0.72 });
+      const steine = Math.max(3, Math.floor(W / 420));
+      for (let i = 0; i < steine; i++) deko.push({ typ: "stein", x: 70 + Math.random() * (W - 140), s: 16 + Math.random() * 22 });
+      const muscheln = Math.max(3, Math.floor(W / 360));
+      for (let i = 0; i < muscheln; i++) deko.push({ typ: "muschel", x: 50 + Math.random() * (W - 100), farbe: ["#e9c6c0", "#f0d9a0", "#cfe0e6"][i % 3] });
+    }
+    baueDeko(); addEventListener("resize", baueDeko);
+
     function neueBlase(){ blasen.push({ x:Math.random()*W, y:H+10, r:2+Math.random()*5, v:0.5+Math.random()*1.2 }); }
     for (let i=0;i<18;i++) neueBlase();
 
@@ -277,6 +289,35 @@
       }
     }
 
+    // ---- Deko zeichnen ----
+    function zeichneStein(x, s) { const b = SAND();
+      ctx.fillStyle = "#787c84"; ctx.beginPath(); ctx.ellipse(x, b - s*0.45, s, s*0.55, 0, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.08)"; ctx.beginPath(); ctx.ellipse(x - s*0.3, b - s*0.7, s*0.35, s*0.2, 0, 0, 6.2832); ctx.fill(); }
+    function zeichneMuschel(x, farbe) { const b = SAND(), r = 12;
+      ctx.fillStyle = farbe; ctx.beginPath(); ctx.moveTo(x, b); ctx.arc(x, b, r, Math.PI, 0); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,.18)"; ctx.lineWidth = 1.5;
+      for (let i = 1; i < 4; i++) { const a = Math.PI + (Math.PI/4)*i; ctx.beginPath(); ctx.moveTo(x, b); ctx.lineTo(x+Math.cos(a)*r, b+Math.sin(a)*r); ctx.stroke(); } }
+    function zeichneStatue(x) { const b = SAND();
+      ctx.fillStyle = "#8a8f98"; ctx.fillRect(x-28, b-18, 56, 18);
+      ctx.beginPath(); ctx.moveTo(x-22, b-18); ctx.lineTo(x-19, b-108);
+      ctx.quadraticCurveTo(x-17, b-130, x, b-132); ctx.quadraticCurveTo(x+17, b-130, x+19, b-108);
+      ctx.lineTo(x+22, b-18); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#6f757e"; ctx.fillRect(x-12, b-96, 9, 7); ctx.fillRect(x+3, b-96, 9, 7);
+      ctx.beginPath(); ctx.moveTo(x, b-86); ctx.lineTo(x-5, b-68); ctx.lineTo(x+5, b-68); ctx.closePath(); ctx.fill(); }
+    function zeichneTruhe(x) { const b = SAND(), w = 70, h = 40;
+      ctx.fillStyle = "#6b4a2b"; ctx.fillRect(x-w/2, b-h, w, h);
+      ctx.fillStyle = "#7d5832"; ctx.beginPath(); ctx.moveTo(x-w/2, b-h); ctx.quadraticCurveTo(x, b-h-24, x+w/2, b-h); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#d4af37"; ctx.fillRect(x-w/2, b-h-2, w, 5); ctx.fillRect(x-6, b-h, 12, h);
+      ctx.beginPath(); ctx.arc(x, b-h+12, 5, 0, 6.2832); ctx.fill(); }
+    function zeichneDeko() {
+      for (const d of deko) {
+        if (d.typ === "stein") zeichneStein(d.x, d.s);
+        else if (d.typ === "muschel") zeichneMuschel(d.x, d.farbe);
+        else if (d.typ === "statue") zeichneStatue(d.x);
+        else if (d.typ === "truhe") zeichneTruhe(d.x);
+      }
+    }
+
     let fuetterPuffer = new Set();
     setInterval(() => {
       if (!fuetterPuffer.size) return; const ids=[...fuetterPuffer]; fuetterPuffer.clear();
@@ -293,6 +334,11 @@
       // Sand
       ctx.fillStyle="#d9c08a"; ctx.beginPath(); ctx.moveTo(0,H); ctx.lineTo(0,SAND());
       for (let x=0;x<=W;x+=40) ctx.lineTo(x, SAND()+Math.sin(x/90)*8); ctx.lineTo(W,H); ctx.closePath(); ctx.fill();
+      // Deko (Steine, Muscheln, Statue, Truhe)
+      zeichneDeko();
+      // Blasen aus der Schatztruhe
+      const truhe = deko.find(d => d.typ === "truhe");
+      if (truhe && Math.random() < 0.04) blasen.push({ x: truhe.x + (Math.random()-0.5)*30, y: SAND()-40, r: 2+Math.random()*3, v: 0.6+Math.random() });
       // Pflanzen
       const t = performance.now()/1000;
       for (const p of pflanzen){ ctx.strokeStyle=p.farbe; ctx.lineWidth=8; ctx.lineCap="round";
@@ -304,6 +350,20 @@
       // Fische
       for (const f of fische) {
         f.wob += 0.15; f.hunger = Math.min(1,(f.hunger||0)+0.000002);
+        // Spielerei: ab und zu schwimmt ein Fisch zur Uhr und schaut sie an
+        if (!gaffer && !futter.length && Math.random() < 0.0005) { gaffer = f; f.state = "zur_uhr"; }
+        if (f === gaffer) {
+          const ux = W*0.17, uy = H*0.24;
+          if (f.state === "zur_uhr") {
+            const a = Math.atan2(uy-f.y, ux-f.x);
+            f.x += Math.cos(a)*1.8; f.y += Math.sin(a)*1.8; f.dir = Math.cos(a)>=0?1:-1;
+            if (Math.hypot(ux-f.x, uy-f.y) < 45) { f.state = "gucken"; f.guckBis = performance.now()+4000; }
+          } else {
+            f.dir = -1; f.y += Math.sin(f.wob)*0.4;
+            if (performance.now() > f.guckBis) { f.state = null; gaffer = null; f.vx = (Math.random()<.5?-1:1)*(.6+Math.random()); }
+          }
+          zeichneFischAuf(ctx, f, 1); continue;
+        }
         let ziel=null, best=1e9;
         for (const fo of futter){ const d=Math.hypot(fo.x-f.x,fo.y-f.y); if (d<best){best=d;ziel=fo;} }
         const tempo = 1 + (f.hunger||0)*0.8;
