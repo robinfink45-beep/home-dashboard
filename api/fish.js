@@ -34,7 +34,7 @@ export default async function handler(req, res) {
 
     if (req.method === "GET") {
       const rows = await sql`
-        SELECT id, name, color, shape, size, created_by,
+        SELECT id, name, color, shape, size, created_by, created_at,
                EXTRACT(EPOCH FROM (now() - last_fed)) AS seit_fuetterung
         FROM fish ORDER BY id`;
       return res.status(200).json(rows);

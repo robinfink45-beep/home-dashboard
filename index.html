@@ -87,6 +87,10 @@
     .actions button { flex: 1; padding: 14px; font-size: 17px; border-radius: 10px; border: none; cursor: pointer; }
     .btn-save { background: var(--accent); color: #04203f; font-weight: 600; }
     .btn-cancel { background: #20384a; color: var(--text); }
+    #i_stats .zeile { display: flex; justify-content: space-between; gap: 12px; padding: 9px 2px;
+      border-bottom: 1px solid rgba(255,255,255,.08); font-size: 16px; }
+    #i_stats .zeile:last-child { border-bottom: none; }
+    #i_stats .k { color: var(--muted); }
 
     @media (max-width: 640px) {
       .today { position: static; width: auto; margin: 0; height: auto; }
@@ -164,6 +168,20 @@
       <div class="actions">
         <button class="btn-cancel" id="f_cancel">Abbrechen</button>
         <button class="btn-save" id="f_save">In den Tank!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fisch-Steckbrief -->
+  <div class="overlay" id="infoOverlay">
+    <div class="card">
+      <h3 id="i_name">Fisch</h3>
+      <canvas class="preview" id="i_preview" width="420" height="80"></canvas>
+      <div id="i_stats"></div>
+      <div class="actions">
+        <button class="btn-cancel" id="i_close">Schließen</button>
+        <button class="btn-cancel" id="i_feed">🍤 Füttern</button>
+        <button class="btn-save" id="i_delete" style="background:#c0463b;color:#fff">Entfernen</button>
       </div>
     </div>
   </div>
@@ -272,10 +290,12 @@
         const daten = await res.json(); const alt = {}; fische.forEach(f => alt[f.id]=f);
         fische = daten.map(d => {
           const h = Math.min(1, (Number(d.seit_fuetterung)||0)/(8*3600)); const v = alt[d.id];
-          if (v) { v.hunger=h; v.name=d.name; v.color=d.color; v.shape=d.shape; v.size=Number(d.size); return v; }
+          if (v) { v.hunger=h; v.name=d.name; v.color=d.color; v.shape=d.shape; v.size=Number(d.size);
+            v.von=d.created_by; v.erstellt=d.created_at; return v; }
           return { id:d.id, name:d.name, color:d.color, shape:d.shape, size:Number(d.size)||1,
+            von:d.created_by, erstellt:d.created_at,
             x:Math.random()*W, y:80+Math.random()*(SAND()-140), vx:(Math.random()<.5?-1:1)*(.6+Math.random()),
-            dir:1, hunger:h, wob:Math.random()*6.28, state:null };
+            dir:1, hunger:h, wob:Math.random()*6.28, state:null, mouth:0 };
         });
         gaffUhr = false; gaffKal = false; // Reservierungen zuruecksetzen
       } catch (e) {}
@@ -298,6 +318,12 @@
       c.beginPath(); c.moveTo(-s*0.1,-bh); c.quadraticCurveTo(s*0.1,-bh-s*0.5,s*0.4,-bh*0.6); c.closePath(); c.fill();
       c.fillStyle="#fff"; c.beginPath(); c.arc(bw*0.55,-bh*0.2,s*0.14,0,6.2832); c.fill();
       c.fillStyle="#06283d"; c.beginPath(); c.arc(bw*0.58,-bh*0.2,s*0.07,0,6.2832); c.fill();
+      // Mund (geht auf beim Fressen)
+      const mo = f.mouth || 0;
+      if (mo > 0.3) { c.fillStyle = "rgba(0,0,0,.5)"; c.beginPath();
+        c.ellipse(bw*0.9, bh*0.14, s*0.1, s*0.05 + s*0.09*mo, 0, 0, 6.2832); c.fill(); }
+      else { c.strokeStyle = "rgba(0,0,0,.4)"; c.lineWidth = Math.max(1, s*0.04);
+        c.beginPath(); c.moveTo(bw*0.78, bh*0.16); c.lineTo(bw*0.98, bh*0.16); c.stroke(); }
       c.restore();
       if (f.name && scl === 1) {
         c.save(); c.globalAlpha=0.8; c.fillStyle="#cfe8ff"; c.font=(12+4*f.size)+"px -apple-system, sans-serif";
@@ -394,6 +420,7 @@
     }
     function updateFisch(f, now) {
       f.wob += 0.15; f.hunger = Math.min(1, (f.hunger || 0) + 0.000002);
+      f.mouth = Math.max(0, (f.mouth || 0) - 0.05); // Maul schliesst langsam
       const tempo = 1 + (f.hunger || 0) * 0.8;
 
       // Futter hat Vorrang (ausser der Fisch ist gerade im Versteck)
@@ -402,6 +429,7 @@
         for (const fo of futter) { const d = Math.hypot(fo.x - f.x, fo.y - f.y); if (d < best) { best = d; ziel = fo; } }
         if (ziel && best < 420) {
           freigeben(f);
+          if (best < 90) f.mouth = 1;  // Maul auf kurz vorm Futter
           zielAn(f, ziel.x, ziel.y, 1.7 * tempo);
           if (best < 14) { f.hunger = 0; fuetterPuffer.add(f.id); futter = futter.filter(x => x !== ziel); }
           zeichneFischAuf(ctx, f, 1); return;
@@ -484,7 +512,52 @@
 
     // Füttern per Tipp ins Wasser
     function futterAb(x){ for (let i=0;i<3;i++) futter.push({ x:x+(Math.random()-0.5)*30, y:20, vy:0.8+Math.random()*0.6 }); }
-    cv.addEventListener("pointerdown", e => futterAb(e.clientX));
+    cv.addEventListener("pointerdown", e => {
+      const mx = e.clientX, my = e.clientY;
+      let hit = null, best = 1e9;
+      for (const f of fische) { if (f.hidden) continue; const r = 30*f.size + 16;
+        const d = Math.hypot(f.x - mx, f.y - my); if (d < r && d < best) { best = d; hit = f; } }
+      if (hit) { zeigeFischInfo(hit); return; }
+      futterAb(mx);
+    });
+
+    // ---- Fisch-Steckbrief ----
+    const infoOverlay = document.getElementById("infoOverlay");
+    let aktInfoFisch = null;
+    const esc = (s) => String(s == null ? "" : s).replace(/[<>&]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c]));
+    function zeigeFischInfo(f) {
+      aktInfoFisch = f;
+      document.getElementById("i_name").textContent = f.name || "Fisch";
+      const ic = document.getElementById("i_preview"), ix = ic.getContext("2d");
+      ix.clearRect(0, 0, ic.width, ic.height);
+      zeichneFischAuf(ix, { x: ic.width/2, y: ic.height/2, dir: 1, wob: 0, hunger: 0,
+        color: f.color, shape: f.shape, size: Math.min(f.size, 1.3), name: "" }, 1.2);
+      const hunger = f.hunger || 0, ges = Math.round((1 - hunger) * 100);
+      const gesText = ges > 75 ? "top in Form" : ges > 50 ? "gut" : ges > 25 ? "etwas schwach" : "kränkelt – füttern!";
+      let alter = "heute geschlüpft";
+      if (f.erstellt) { const tage = Math.floor((Date.now() - new Date(f.erstellt)) / 86400000);
+        alter = tage <= 0 ? "heute geschlüpft" : tage === 1 ? "1 Tag" : tage + " Tage"; }
+      const chars = ["verspielt","ruhig","frech","neugierig","faul","mutig","schüchtern","verfressen"];
+      const charakter = chars[(f.id || 0) % chars.length];
+      let liebling = "—"; const andere = fische.filter(x => x.id !== f.id);
+      if (andere.length) liebling = andere[((f.id||0)*7 + 3) % andere.length].name || "ein Fisch";
+      const z = (k, v) => '<div class="zeile"><span class="k">' + k + '</span><span>' + v + '</span></div>';
+      document.getElementById("i_stats").innerHTML =
+        z("Gesundheit", ges + "% – " + gesText) +
+        z("Hunger", Math.round(hunger * 100) + "%") +
+        z("Alter", alter) +
+        z("Gemacht von", esc(f.von || "?")) +
+        z("Charakter", charakter) +
+        z("Bestr Freund:in", esc(liebling));
+      infoOverlay.classList.add("show");
+    }
+    document.getElementById("i_close").onclick = () => infoOverlay.classList.remove("show");
+    document.getElementById("i_feed").onclick = () => { if (aktInfoFisch) futterAb(aktInfoFisch.x); infoOverlay.classList.remove("show"); };
+    document.getElementById("i_delete").onclick = async () => {
+      if (!aktInfoFisch || !confirm("Diesen Fisch wirklich entfernen?")) return;
+      await fetch("/api/fish?id=" + aktInfoFisch.id, { method: "DELETE" }).catch(() => {});
+      infoOverlay.classList.remove("show"); ladeFische();
+    };
 
     // Fisch-Designer
     const fiOverlay = document.getElementById("fiOverlay");
