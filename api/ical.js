@@ -4,7 +4,11 @@
 // Links kommen aus Umgebungsvariablen (nicht im Code):
 //   ICAL_URLS = "https://...feed1 , https://...feed2"   (Komma/Leerzeichen/Zeile getrennt)
 //   oder einzeln ICAL_URL_1, ICAL_URL_2, ...
-import ical from "node-ical";
+// node-ical wird dynamisch geladen (robust gegen Import-/ESM-Probleme)
+async function ladeIcal() {
+  const mod = await import("node-ical");
+  return mod.default || mod;
+}
 
 function feeds() {
   const raw = [
@@ -123,32 +127,48 @@ function sammle(data, calLabel, von, bis, out) {
 }
 
 export default async function handler(req, res) {
+  const debug = req.query && (req.query.debug === "1" || req.query.debug === "true");
+  const diag = { importOk: false, urlCount: 0, feeds: [], events: 0, error: null };
   const urls = feeds();
-  if (!urls.length) {
-    return res.status(200).json([]); // noch keine Kalender hinterlegt -> leer, kein Fehler
-  }
+  diag.urlCount = urls.length;
+
   const von = new Date(Date.now() - 36 * 3600 * 1000);      // ab gestern
   const bis = new Date(Date.now() + 60 * 24 * 3600 * 1000); // 60 Tage voraus
-
   const out = [];
-  await Promise.all(urls.map(async (url, i) => {
-    const text = await holeText(url);
-    if (!text) return;
-    let data;
-    try { data = ical.sync.parseICS(text); } catch (e) { return; }
-    sammle(data, calName(text, "Apple"), von, bis, out);
-  }));
+
+  try {
+    if (urls.length) {
+      const ical = await ladeIcal();
+      diag.importOk = !!(ical && ical.sync && typeof ical.sync.parseICS === "function");
+      await Promise.all(urls.map(async (url) => {
+        const f = { host: (() => { try { return new URL(url).host; } catch { return "?"; } })(), bytes: 0, vevents: 0, err: null };
+        try {
+          const text = await holeText(url);
+          if (!text) { f.err = "kein Text/Abruf fehlgeschlagen"; diag.feeds.push(f); return; }
+          f.bytes = text.length;
+          const data = ical.sync.parseICS(text);
+          f.vevents = Object.values(data).filter(v => v && v.type === "VEVENT").length;
+          sammle(data, calName(text, "Apple"), von, bis, out);
+        } catch (e) { f.err = String((e && e.message) || e); }
+        diag.feeds.push(f);
+      }));
+    }
+  } catch (e) {
+    diag.error = String((e && e.stack) || (e && e.message) || e);
+  }
 
   let ergebnis = out;
   const tag = req.query && req.query.date;
   if (tag) ergebnis = ergebnis.filter(e => e.date === tag);
-
   ergebnis.sort((a, b) =>
     a.date.localeCompare(b.date) ||
     (a.time || "").localeCompare(b.time || "") ||
     a.title.localeCompare(b.title));
   if (ergebnis.length > 300) ergebnis = ergebnis.slice(0, 300);
+  diag.events = ergebnis.length;
 
+  res.setHeader("Cache-Control", "no-store");
+  if (debug) return res.status(200).json({ diag, sample: ergebnis.slice(0, 5) });
   res.setHeader("Cache-Control", "public, s-maxage=120, stale-while-revalidate=300");
   return res.status(200).json(ergebnis);
 }
