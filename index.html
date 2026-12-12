@@ -291,9 +291,10 @@
       }
       if (!eintrag) { el.style.display = "none"; return; }
       const s = SCHICHT_STIL[eintrag.label] || ["•", "#4aa8ff", eintrag.label];
+      const zeit = { "Früh": "06:00", "Spät": "13:00", "Nacht": "22:00", "Tag": "06:30" }[eintrag.label];
       el.style.display = "flex"; el.style.borderLeftColor = s[1];
       el.innerHTML = '<span class="punkt" style="background:' + s[1] + '"></span>' +
-        "<span>" + s[0] + " " + prefix + ": <b>" + s[2] + "</b></span>";
+        "<span>" + s[0] + " " + prefix + ": <b>" + s[2] + "</b>" + (zeit ? " ab " + zeit : "") + "</span>";
     }
 
     // ===================== AQUARIUM =====================
