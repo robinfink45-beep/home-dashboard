@@ -140,7 +140,7 @@
   <!-- Termin-Formular -->
   <div class="overlay" id="evOverlay">
     <div class="card">
-      <h3>Neuer Termin</h3>
+      <h3 id="evTitle">Neuer Termin</h3>
       <label>Was?</label>
       <input id="e_title" type="text" placeholder="z. B. Zahnarzt" />
       <div class="row">
@@ -228,7 +228,7 @@
       try { const r = await fetch("/api/events?date=" + heute); if (r.ok) eigene = await r.json(); } catch (e) {}
       try { const r = await fetch("/api/ical?date=" + heute); if (r.ok) apple = await r.json(); } catch (e) {}
       const alle = [
-        ...eigene.map(t => ({ time: t.time ? t.time.slice(0,5) : null, title: t.title, who: t.who || "", id: t.id })),
+        ...eigene.map(t => ({ time: t.time ? t.time.slice(0,5) : null, title: t.title, who: t.who || "", id: t.id, date: (t.date || "").slice(0,10) })),
         ...apple.map(a => ({ time: a.allDay ? null : (a.time || null), title: a.title, who: a.cal || "Apple", apple: true })),
       ];
       alle.sort((a, b) => (a.time || "").localeCompare(b.time || "") || a.title.localeCompare(b.title));
@@ -249,6 +249,7 @@
         li.innerHTML = zeit + '<div class="body"><div class="title"></div><div class="who"></div></div>' + del;
         li.querySelector(".title").textContent = t.title;
         li.querySelector(".who").textContent = t.who || "";
+        if (!t.apple) { const b = li.querySelector(".body"); b.style.cursor = "pointer"; b.onclick = () => openEdit(t); }
         liste.appendChild(li);
       }
       liste.querySelectorAll(".del").forEach(x => x.onclick = async () => {
@@ -258,18 +259,36 @@
     }
     // Termin-Formular
     const evOverlay = document.getElementById("evOverlay");
+    let editId = null;
     document.getElementById("addEvent").onclick = () => {
+      editId = null;
+      document.getElementById("evTitle").textContent = "Neuer Termin";
       document.getElementById("e_date").value = heuteISO();
       document.getElementById("e_title").value = ""; document.getElementById("e_time").value = "";
+      document.getElementById("e_who").value = "Zusammen";
       evOverlay.classList.add("show"); document.getElementById("e_title").focus();
     };
-    document.getElementById("e_cancel").onclick = () => evOverlay.classList.remove("show");
+    function openEdit(it) {
+      editId = it.id;
+      document.getElementById("evTitle").textContent = "Termin bearbeiten";
+      document.getElementById("e_title").value = it.title || "";
+      document.getElementById("e_date").value = it.date || heuteISO();
+      document.getElementById("e_time").value = it.time || "";
+      document.getElementById("e_who").value = it.who || "Zusammen";
+      evOverlay.classList.add("show"); document.getElementById("e_title").focus();
+    }
+    document.getElementById("e_cancel").onclick = () => { editId = null; evOverlay.classList.remove("show"); };
     document.getElementById("e_save").onclick = async () => {
       const body = { title: document.getElementById("e_title").value.trim(), date: document.getElementById("e_date").value,
         time: document.getElementById("e_time").value || null, who: document.getElementById("e_who").value };
       if (!body.title || !body.date) { alert("Bitte Was? und Datum angeben."); return; }
-      await fetch("/api/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      evOverlay.classList.remove("show"); ladeTermine();
+      if (editId) {
+        body.id = editId;
+        await fetch("/api/events", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      } else {
+        await fetch("/api/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      }
+      editId = null; evOverlay.classList.remove("show"); ladeTermine();
     };
 
     // ===================== MERLES SCHICHT =====================

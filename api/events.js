@@ -53,6 +53,17 @@ export default async function handler(req, res) {
       return res.status(201).json(rows[0]);
     }
 
+    if (req.method === "PUT") {
+      const { id, date, time, title, who } = req.body || {};
+      if (!id || !date || !title) {
+        return res.status(400).json({ error: "id, date und title sind nötig" });
+      }
+      const rows = await sql`
+        UPDATE events SET date = ${date}, time = ${time || null}, title = ${title}, who = ${who || null}
+        WHERE id = ${id} RETURNING *`;
+      return res.status(200).json(rows[0] || {});
+    }
+
     if (req.method === "DELETE") {
       const id = req.query.id;
       if (!id) return res.status(400).json({ error: "id ist nötig" });
