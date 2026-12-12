@@ -4,259 +4,363 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Zuhause</title>
-  <!-- PWA / Vollbild -->
   <link rel="manifest" href="manifest.webmanifest" />
-  <meta name="theme-color" content="#0d1117" />
+  <meta name="theme-color" content="#06283d" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    :root {
-      --bg: #0d1117; --panel: #161b22; --line: #222a35;
-      --text: #e6edf3; --muted: #8b98a5; --accent: #4aa8ff;
-    }
-    html, body {
-      height: 100%; background: var(--bg); color: var(--text);
+    :root { --text: #eaf4ff; --muted: #9fc2db; --accent: #4aa8ff; }
+    html, body { height: 100%; overflow: hidden; background: #06283d; color: var(--text);
       font-family: -apple-system, "Segoe UI", Roboto, system-ui, sans-serif;
-      overflow: hidden; -webkit-user-select: none; user-select: none;
-    }
-    body { display: grid; grid-template-columns: 1.1fr 1fr; gap: 24px; padding: 32px; }
+      -webkit-user-select: none; user-select: none; }
 
-    .left { display: flex; flex-direction: column; justify-content: center; }
-    .greeting { font-size: 2vw; color: var(--muted); margin-bottom: 8px; }
+    /* Aquarium als Hintergrund */
+    #tank { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; touch-action: none; }
+    /* sanfte Abdunklung oben-links + rechts, damit Uhr/Termine lesbar sind */
+    .shade { position: fixed; inset: 0; z-index: 1; pointer-events: none;
+      background:
+        radial-gradient(60% 55% at 20% 22%, rgba(0,20,35,.55), transparent 70%),
+        linear-gradient(90deg, transparent 55%, rgba(0,15,28,.35) 100%); }
+
+    .layer { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+
+    /* Uhr oben links */
+    .clockwrap { position: absolute; top: 5vh; left: 4vw; text-shadow: 0 2px 16px rgba(0,0,0,.55); }
+    .greeting { font-size: 2vw; color: #cfe8ff; margin-bottom: 6px; }
     .clock { font-size: 12vw; font-weight: 700; line-height: 1; letter-spacing: -2px; }
     .clock .sec { font-size: 4vw; color: var(--accent); vertical-align: super; }
-    .date { font-size: 2.4vw; color: var(--muted); margin-top: 12px; text-transform: capitalize; }
+    .date { font-size: 2.3vw; color: #cfe8ff; margin-top: 8px; text-transform: capitalize; }
 
-    .right { background: var(--panel); border: 1px solid var(--line); border-radius: 20px;
-      padding: 28px 30px; display: flex; flex-direction: column; position: relative; }
-    .right h2 { font-size: 2.2vw; margin-bottom: 18px; display: flex; align-items: baseline; gap: 12px; }
-    .right h2 .count { font-size: 1.2vw; color: var(--muted); font-weight: 400; }
+    /* Termine-Panel rechts (Glas) */
+    .today { position: absolute; top: 24px; right: 24px; bottom: 24px; width: 34%;
+      background: rgba(6,28,44,.42); border: 1px solid rgba(255,255,255,.14); border-radius: 22px;
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      padding: 24px 26px; display: flex; flex-direction: column; pointer-events: auto;
+      box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+    .today h2 { font-size: 2vw; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
+    .today h2 .count { font-size: 1.1vw; color: var(--muted); font-weight: 400; margin-right: auto; }
+    .mini { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18);
+      background: rgba(74,168,255,.2); color: var(--text); font-size: 24px; line-height: 1; cursor: pointer; }
+    .mini:active { transform: scale(.94); }
     .events { list-style: none; overflow-y: auto; flex: 1; }
-    .event { display: flex; align-items: center; gap: 18px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+    .event { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,.1); }
     .event:last-child { border-bottom: none; }
-    .event .time { font-size: 2vw; font-weight: 600; min-width: 4.5em; color: var(--accent); }
-    .event .time.allday { color: var(--muted); font-size: 1.3vw; }
+    .event .time { font-size: 1.8vw; font-weight: 600; min-width: 4.3em; color: var(--accent); }
+    .event .time.allday { color: var(--muted); font-size: 1.2vw; }
     .event .body { flex: 1; }
-    .event .title { font-size: 1.8vw; }
-    .event .who { font-size: 1.1vw; color: var(--muted); margin-top: 2px; }
-    .event .del { color: var(--muted); font-size: 1.6vw; padding: 0 6px; cursor: pointer; opacity: .5; }
-    .event .del:active { opacity: 1; }
-    .empty { color: var(--muted); font-size: 1.6vw; margin-top: 20px; }
+    .event .title { font-size: 1.6vw; }
+    .event .who { font-size: 1vw; color: var(--muted); margin-top: 2px; }
+    .event .del { color: var(--muted); font-size: 1.5vw; padding: 0 6px; cursor: pointer; opacity: .5; }
+    .empty { color: var(--muted); font-size: 1.4vw; margin-top: 16px; }
 
-    /* Plus-Knopf */
-    .add-btn {
-      position: absolute; right: 22px; bottom: 22px; width: 64px; height: 64px;
-      border-radius: 50%; background: var(--accent); color: #04203f; border: none;
-      font-size: 36px; line-height: 1; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,.4);
-    }
-    .add-btn:active { transform: scale(.95); }
-    .aqua-btn {
-      position: absolute; left: 22px; bottom: 22px; height: 56px; padding: 0 20px;
-      border-radius: 28px; background: #0a3550; color: #eaf4ff; border: 1px solid rgba(255,255,255,.12);
-      font-size: 22px; cursor: pointer; display: flex; align-items: center; gap: 8px;
-    }
-    .aqua-btn span { font-size: 16px; }
-    .aqua-btn:active { transform: scale(.96); }
+    /* dezenter Fisch-Hinzufügen-Knopf unten links */
+    .fishAdd { position: absolute; left: 4vw; bottom: 4vh; pointer-events: auto;
+      height: 52px; padding: 0 18px; border-radius: 26px; background: rgba(10,53,80,.5);
+      border: 1px solid rgba(255,255,255,.14); color: var(--text); font-size: 18px; cursor: pointer;
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: flex; align-items: center; gap: 8px; }
+    .fishAdd span { font-size: 15px; color: #cfe8ff; }
+    .fishAdd:active { transform: scale(.96); }
+    .hint { position: absolute; bottom: 2.2vh; left: 0; right: 0; text-align: center;
+      color: rgba(234,244,255,.5); font-size: 14px; }
 
-    /* Formular-Overlay */
-    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.6);
-      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 10; }
+    /* Formulare */
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none;
+      align-items: center; justify-content: center; padding: 18px; z-index: 20; }
     .overlay.show { display: flex; }
-    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
-      padding: 24px; width: 100%; max-width: 460px; }
-    .card h3 { font-size: 22px; margin-bottom: 16px; }
+    .card { background: #0d2436; border: 1px solid rgba(255,255,255,.12); border-radius: 18px;
+      padding: 22px; width: 100%; max-width: 460px; }
+    .card h3 { font-size: 22px; margin-bottom: 14px; }
     .card label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 6px; }
-    .card input, .card select {
+    .card input[type=text], .card input[type=date], .card input[type=time], .card select {
       width: 100%; padding: 12px 14px; font-size: 17px; border-radius: 10px;
-      border: 1px solid var(--line); background: #0d1117; color: var(--text);
-    }
-    .row { display: flex; gap: 12px; }
-    .row > div { flex: 1; }
-    .actions { display: flex; gap: 12px; margin-top: 22px; }
+      border: 1px solid rgba(255,255,255,.15); background: #06283d; color: var(--text); }
+    .card input[type=range] { width: 100%; }
+    .card input[type=color] { width: 100%; height: 46px; border: none; background: none; }
+    .preview { height: 90px; margin: 14px 0; border-radius: 12px;
+      background: linear-gradient(#0a3550, #06283d); display: block; width: 100%; }
+    .row { display: flex; gap: 12px; } .row > div { flex: 1; }
+    .actions { display: flex; gap: 12px; margin-top: 20px; }
     .actions button { flex: 1; padding: 14px; font-size: 17px; border-radius: 10px; border: none; cursor: pointer; }
     .btn-save { background: var(--accent); color: #04203f; font-weight: 600; }
-    .btn-cancel { background: #222a35; color: var(--text); }
+    .btn-cancel { background: #20384a; color: var(--text); }
 
-    /* Auf kleinen Bildschirmen (Handy) untereinander */
     @media (max-width: 640px) {
-      body { grid-template-columns: 1fr; gap: 16px; padding: 16px; overflow: auto; }
-      .clock { font-size: 24vw; } .clock .sec { font-size: 8vw; }
-      .date { font-size: 5vw; } .greeting { font-size: 4.5vw; }
-      .right h2 { font-size: 6vw; } .right h2 .count { font-size: 3.5vw; }
-      .event .time { font-size: 5vw; } .event .time.allday { font-size: 3.5vw; }
-      .event .title { font-size: 4.6vw; } .event .who { font-size: 3.2vw; } .event .del { font-size: 5vw; }
-      .empty { font-size: 4.5vw; }
+      .today { position: static; width: auto; margin: 0; height: auto; }
+      .layer { position: static; }
+      body { overflow: auto; }
+      #tank { height: 40vh; } .shade { display: none; }
+      .clockwrap { position: static; padding: 16px; }
+      .clock { font-size: 22vw; } .date, .greeting { font-size: 5vw; }
+      .today { margin: 12px; } .today h2 { font-size: 6vw; } .today h2 .count { font-size: 3.5vw; }
+      .event .time { font-size: 5vw; } .event .title { font-size: 4.6vw; } .event .who { font-size: 3.2vw; }
+      .event .time.allday { font-size: 3.5vw; } .event .del { font-size: 5vw; } .empty { font-size: 4.5vw; }
+      .fishAdd { position: fixed; }
     }
   </style>
 </head>
 <body>
-  <section class="left">
-    <div class="greeting" id="greeting">Hallo</div>
-    <div class="clock" id="clock">--:--</div>
-    <div class="date" id="date"></div>
-  </section>
+  <canvas id="tank"></canvas>
+  <div class="shade"></div>
 
-  <section class="right">
-    <h2>Heute <span class="count" id="count"></span></h2>
-    <ul class="events" id="events"></ul>
-    <button class="aqua-btn" id="aquaBtn" title="Aquarium">🐠 <span>Aquarium</span></button>
-    <button class="add-btn" id="addBtn" title="Termin hinzufügen">+</button>
-  </section>
+  <div class="layer">
+    <section class="clockwrap">
+      <div class="greeting" id="greeting">Hallo</div>
+      <div class="clock" id="clock">--:--</div>
+      <div class="date" id="date"></div>
+    </section>
 
-  <!-- Formular zum Eintragen -->
-  <div class="overlay" id="overlay">
+    <section class="today">
+      <h2>Heute <span class="count" id="count"></span>
+        <button class="mini" id="addEvent" title="Termin hinzufügen">+</button>
+      </h2>
+      <ul class="events" id="events"></ul>
+    </section>
+
+    <button class="fishAdd" id="fishAdd">🐠 <span>Fisch hinzufügen</span></button>
+    <div class="hint">Tippe ins Wasser, um die Fische zu füttern</div>
+  </div>
+
+  <!-- Termin-Formular -->
+  <div class="overlay" id="evOverlay">
     <div class="card">
       <h3>Neuer Termin</h3>
       <label>Was?</label>
-      <input id="f_title" type="text" placeholder="z. B. Zahnarzt" />
+      <input id="e_title" type="text" placeholder="z. B. Zahnarzt" />
       <div class="row">
-        <div>
-          <label>Datum</label>
-          <input id="f_date" type="date" />
-        </div>
-        <div>
-          <label>Uhrzeit (optional)</label>
-          <input id="f_time" type="time" />
-        </div>
+        <div><label>Datum</label><input id="e_date" type="date" /></div>
+        <div><label>Uhrzeit (optional)</label><input id="e_time" type="time" /></div>
       </div>
       <label>Wer?</label>
-      <select id="f_who">
-        <option value="Zusammen">Zusammen</option>
-        <option value="Robin">Robin</option>
-        <option value="Freundin">Freundin</option>
-      </select>
+      <select id="e_who"><option>Zusammen</option><option>Robin</option><option>Merle</option></select>
       <div class="actions">
-        <button class="btn-cancel" id="cancelBtn">Abbrechen</button>
-        <button class="btn-save" id="saveBtn">Speichern</button>
+        <button class="btn-cancel" id="e_cancel">Abbrechen</button>
+        <button class="btn-save" id="e_save">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fisch-Designer -->
+  <div class="overlay" id="fiOverlay">
+    <div class="card">
+      <h3>Neuen Fisch gestalten</h3>
+      <canvas class="preview" id="preview" width="420" height="90"></canvas>
+      <label>Name</label>
+      <input id="f_name" type="text" placeholder="z. B. Nemo" />
+      <div class="row">
+        <div><label>Farbe</label><input id="f_color" type="color" value="#ffaa33" /></div>
+        <div><label>Form</label>
+          <select id="f_shape"><option value="klassisch">Klassisch</option>
+            <option value="rund">Rund</option><option value="lang">Lang</option></select></div>
+      </div>
+      <label>Größe: <span id="sizeVal">mittel</span></label>
+      <input id="f_size" type="range" min="0.6" max="1.8" step="0.1" value="1" />
+      <label>Wer hat ihn gemacht?</label>
+      <select id="f_by"><option>Robin</option><option>Merle</option></select>
+      <div class="actions">
+        <button class="btn-cancel" id="f_cancel">Abbrechen</button>
+        <button class="btn-save" id="f_save">In den Tank!</button>
       </div>
     </div>
   </div>
 
   <script>
-    // ---------- Hilfen ----------
     const pad = (n) => String(n).padStart(2, "0");
-    const heuteISO = () => {
-      const d = new Date();
-      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
-    };
+    const heuteISO = () => { const d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); };
 
-    // ---------- Uhr + Datum ----------
+    // ===================== UHR + DATUM =====================
     function tick() {
       const now = new Date();
       document.getElementById("clock").innerHTML =
-        pad(now.getHours()) + ":" + pad(now.getMinutes()) +
-        '<span class="sec">' + pad(now.getSeconds()) + "</span>";
+        pad(now.getHours()) + ":" + pad(now.getMinutes()) + '<span class="sec">' + pad(now.getSeconds()) + "</span>";
       document.getElementById("date").textContent =
         now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
       const h = now.getHours();
-      document.getElementById("greeting").textContent =
-        h < 11 ? "Guten Morgen" : h < 18 ? "Schönen Tag" : "Guten Abend";
+      document.getElementById("greeting").textContent = h < 11 ? "Guten Morgen" : h < 18 ? "Schönen Tag" : "Guten Abend";
     }
 
-    // ---------- Termine laden + anzeigen ----------
+    // ===================== TERMINE =====================
     async function ladeTermine() {
       try {
         const res = await fetch("/api/events?date=" + heuteISO());
-        if (!res.ok) throw new Error("API " + res.status);
+        if (!res.ok) throw 0;
         zeigeTermine(await res.json());
       } catch (e) {
-        document.getElementById("events").innerHTML =
-          '<li class="empty">Verbindung zur Datenbank fehlt noch…</li>';
+        document.getElementById("events").innerHTML = '<li class="empty">Verbindung zur Datenbank fehlt noch…</li>';
         document.getElementById("count").textContent = "";
       }
     }
-
     function zeigeTermine(termine) {
-      const liste = document.getElementById("events");
-      const count = document.getElementById("count");
+      const liste = document.getElementById("events"), count = document.getElementById("count");
       liste.innerHTML = "";
-      if (!termine.length) {
-        liste.innerHTML = '<li class="empty">Heute steht nichts an – frei! 🌟</li>';
-        count.textContent = "";
-        return;
-      }
+      if (!termine.length) { liste.innerHTML = '<li class="empty">Heute steht nichts an – frei! 🌟</li>'; count.textContent = ""; return; }
       count.textContent = "· " + termine.length + (termine.length === 1 ? " Termin" : " Termine");
       for (const t of termine) {
-        const li = document.createElement("li");
-        li.className = "event";
-        const zeit = t.time
-          ? '<span class="time">' + t.time.slice(0,5) + "</span>"
-          : '<span class="time allday">ganztägig</span>';
-        li.innerHTML = zeit +
-          '<div class="body"><div class="title"></div><div class="who"></div></div>' +
-          '<span class="del" data-id="' + t.id + '">×</span>';
+        const li = document.createElement("li"); li.className = "event";
+        const zeit = t.time ? '<span class="time">' + t.time.slice(0,5) + "</span>" : '<span class="time allday">ganztägig</span>';
+        li.innerHTML = zeit + '<div class="body"><div class="title"></div><div class="who"></div></div><span class="del" data-id="' + t.id + '">×</span>';
         li.querySelector(".title").textContent = t.title;
         li.querySelector(".who").textContent = t.who || "";
         liste.appendChild(li);
       }
-      // Loeschen
-      liste.querySelectorAll(".del").forEach((x) => {
-        x.onclick = async () => {
-          if (!confirm("Termin löschen?")) return;
-          await fetch("/api/events?id=" + x.dataset.id, { method: "DELETE" });
-          ladeTermine();
-        };
+      liste.querySelectorAll(".del").forEach(x => x.onclick = async () => {
+        if (!confirm("Termin löschen?")) return;
+        await fetch("/api/events?id=" + x.dataset.id, { method: "DELETE" }); ladeTermine();
       });
     }
-
-    // ---------- Formular ----------
-    const overlay = document.getElementById("overlay");
-    document.getElementById("addBtn").onclick = () => {
-      document.getElementById("f_date").value = heuteISO();
-      document.getElementById("f_title").value = "";
-      document.getElementById("f_time").value = "";
-      overlay.classList.add("show");
-      document.getElementById("f_title").focus();
+    // Termin-Formular
+    const evOverlay = document.getElementById("evOverlay");
+    document.getElementById("addEvent").onclick = () => {
+      document.getElementById("e_date").value = heuteISO();
+      document.getElementById("e_title").value = ""; document.getElementById("e_time").value = "";
+      evOverlay.classList.add("show"); document.getElementById("e_title").focus();
     };
-    document.getElementById("cancelBtn").onclick = () => overlay.classList.remove("show");
-    document.getElementById("saveBtn").onclick = async () => {
-      const body = {
-        title: document.getElementById("f_title").value.trim(),
-        date: document.getElementById("f_date").value,
-        time: document.getElementById("f_time").value || null,
-        who: document.getElementById("f_who").value,
-      };
-      if (!body.title || !body.date) { alert("Bitte mindestens Was? und Datum angeben."); return; }
-      await fetch("/api/events", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      overlay.classList.remove("show");
-      ladeTermine();
+    document.getElementById("e_cancel").onclick = () => evOverlay.classList.remove("show");
+    document.getElementById("e_save").onclick = async () => {
+      const body = { title: document.getElementById("e_title").value.trim(), date: document.getElementById("e_date").value,
+        time: document.getElementById("e_time").value || null, who: document.getElementById("e_who").value };
+      if (!body.title || !body.date) { alert("Bitte Was? und Datum angeben."); return; }
+      await fetch("/api/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      evOverlay.classList.remove("show"); ladeTermine();
     };
 
-    // ---------- Bildschirm wach halten ----------
-    async function bildschirmWach() {
-      try { if ("wakeLock" in navigator) await navigator.wakeLock.request("screen"); } catch (e) {}
+    // ===================== AQUARIUM =====================
+    const cv = document.getElementById("tank"), ctx = cv.getContext("2d");
+    let W = 0, H = 0, DPR = Math.min(window.devicePixelRatio || 1, 2);
+    function resize() { W = innerWidth; H = innerHeight; cv.width = W*DPR; cv.height = H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); }
+    addEventListener("resize", resize); resize();
+    const SAND = () => H - 60;
+
+    let fische = [], futter = [], pflanzen = [], blasen = [];
+    function bauePflanzen() {
+      pflanzen = []; const n = Math.max(4, Math.floor(W/220));
+      for (let i=0;i<n;i++) pflanzen.push({ x:(W/n)*i+40+Math.random()*60, h:80+Math.random()*120,
+        farbe:["#2e8b57","#3cb371","#228b22","#5fa85f"][i%4], phase:Math.random()*6.28 });
     }
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") { bildschirmWach(); ladeTermine(); }
-    });
+    bauePflanzen(); addEventListener("resize", bauePflanzen);
+    function neueBlase(){ blasen.push({ x:Math.random()*W, y:H+10, r:2+Math.random()*5, v:0.5+Math.random()*1.2 }); }
+    for (let i=0;i<18;i++) neueBlase();
 
-    // ---------- Aquarium öffnen + Bildschirmschoner ----------
-    document.getElementById("aquaBtn").onclick = () => { location.href = "aquarium.html"; };
+    async function ladeFische() {
+      try {
+        const res = await fetch("/api/fish"); if (!res.ok) return;
+        const daten = await res.json(); const alt = {}; fische.forEach(f => alt[f.id]=f);
+        fische = daten.map(d => {
+          const h = Math.min(1, (Number(d.seit_fuetterung)||0)/(8*3600)); const v = alt[d.id];
+          if (v) { v.hunger=h; v.name=d.name; v.color=d.color; v.shape=d.shape; v.size=Number(d.size); return v; }
+          return { id:d.id, name:d.name, color:d.color, shape:d.shape, size:Number(d.size)||1,
+            x:Math.random()*W, y:80+Math.random()*(SAND()-140), vx:(Math.random()<.5?-1:1)*(.6+Math.random()),
+            dir:1, hunger:h, wob:Math.random()*6.28 };
+        });
+      } catch (e) {}
+    }
+    ladeFische(); setInterval(ladeFische, 30000);
 
-    // Nach 2 Minuten ohne Berührung startet das Aquarium von selbst
-    let letzteAktion = Date.now();
-    ["pointerdown", "keydown", "touchstart"].forEach(ev =>
-      document.addEventListener(ev, () => { letzteAktion = Date.now(); }));
-    setInterval(() => {
-      if (Date.now() - letzteAktion > 120000 && !overlay.classList.contains("show")) {
-        location.href = "aquarium.html";
+    function zeichneFischAuf(c, f, scl) {
+      const s = 26*f.size*scl, satt = 1-(f.hunger||0), alpha = 0.55+0.45*satt;
+      c.save(); c.translate(f.x, f.y); c.scale(f.dir, 1); c.globalAlpha = alpha;
+      const wob = Math.sin(f.wob||0)*0.12;
+      c.fillStyle = f.color;
+      const tailLen = f.shape==="lang" ? s*1.1 : s*0.8;
+      c.beginPath(); c.moveTo(-s*0.7,0); c.lineTo(-s*0.7-tailLen,-s*0.5+wob*s); c.lineTo(-s*0.7-tailLen,s*0.5+wob*s); c.closePath(); c.fill();
+      let bw=s, bh=s*0.6; if (f.shape==="rund"){bw=s*0.9;bh=s*0.85;} if (f.shape==="lang"){bw=s*1.5;bh=s*0.4;}
+      c.beginPath(); c.ellipse(0,0,bw,bh,0,0,6.2832); c.fill();
+      c.beginPath(); c.moveTo(-s*0.1,-bh); c.quadraticCurveTo(s*0.1,-bh-s*0.5,s*0.4,-bh*0.6); c.closePath(); c.fill();
+      c.fillStyle="#fff"; c.beginPath(); c.arc(bw*0.55,-bh*0.2,s*0.14,0,6.2832); c.fill();
+      c.fillStyle="#06283d"; c.beginPath(); c.arc(bw*0.58,-bh*0.2,s*0.07,0,6.2832); c.fill();
+      c.restore();
+      if (f.name && scl === 1) {
+        c.save(); c.globalAlpha=0.8; c.fillStyle="#cfe8ff"; c.font=(12+4*f.size)+"px -apple-system, sans-serif";
+        c.textAlign="center"; c.fillText((f.hunger>0.75?"🍽️ ":"")+f.name, f.x, f.y - s - 8); c.restore();
       }
-    }, 5000);
+    }
 
-    // ---------- Start ----------
-    tick();
-    setInterval(tick, 1000);
-    ladeTermine();
-    setInterval(ladeTermine, 60 * 1000);        // Termine jede Minute frisch holen
-    setInterval(() => location.reload(), 60 * 60 * 1000); // 1x pro Stunde App neu laden
-    bildschirmWach();
+    let fuetterPuffer = new Set();
+    setInterval(() => {
+      if (!fuetterPuffer.size) return; const ids=[...fuetterPuffer]; fuetterPuffer.clear();
+      ids.forEach(id => fetch("/api/fish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"feed",id})}).catch(()=>{}));
+    }, 2000);
+
+    function frame() {
+      const g = ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,"#0a4a6e"); g.addColorStop(1,"#06283d");
+      ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+      // Lichtstrahlen
+      ctx.save(); ctx.globalAlpha=0.05; ctx.fillStyle="#bfe8ff";
+      for (let i=0;i<3;i++){ const x=(W/3)*i+60; ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x+120,0); ctx.lineTo(x+260,H); ctx.lineTo(x+140,H); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+      // Sand
+      ctx.fillStyle="#d9c08a"; ctx.beginPath(); ctx.moveTo(0,H); ctx.lineTo(0,SAND());
+      for (let x=0;x<=W;x+=40) ctx.lineTo(x, SAND()+Math.sin(x/90)*8); ctx.lineTo(W,H); ctx.closePath(); ctx.fill();
+      // Pflanzen
+      const t = performance.now()/1000;
+      for (const p of pflanzen){ ctx.strokeStyle=p.farbe; ctx.lineWidth=8; ctx.lineCap="round";
+        ctx.beginPath(); ctx.moveTo(p.x,SAND()); const sway=Math.sin(t+p.phase)*18;
+        ctx.quadraticCurveTo(p.x+sway*0.5,SAND()-p.h*0.5,p.x+sway,SAND()-p.h); ctx.stroke(); }
+      // Futter
+      for (const fo of futter) fo.y += fo.vy; futter = futter.filter(fo => fo.y < SAND());
+      ctx.fillStyle="#c98a3a"; for (const fo of futter){ ctx.beginPath(); ctx.arc(fo.x,fo.y,4,0,6.2832); ctx.fill(); }
+      // Fische
+      for (const f of fische) {
+        f.wob += 0.15; f.hunger = Math.min(1,(f.hunger||0)+0.000002);
+        let ziel=null, best=1e9;
+        for (const fo of futter){ const d=Math.hypot(fo.x-f.x,fo.y-f.y); if (d<best){best=d;ziel=fo;} }
+        const tempo = 1 + (f.hunger||0)*0.8;
+        if (ziel && best < 400) {
+          const a = Math.atan2(ziel.y-f.y, ziel.x-f.x);
+          f.x += Math.cos(a)*1.6*tempo; f.y += Math.sin(a)*1.6*tempo; f.dir = Math.cos(a)>=0?1:-1;
+          if (best < 14){ f.hunger=0; fuetterPuffer.add(f.id); futter = futter.filter(x=>x!==ziel); }
+        } else {
+          f.x += f.vx*tempo; f.y += Math.sin(f.wob)*0.6; f.dir = f.vx>=0?1:-1;
+          if (f.x<40||f.x>W-40) f.vx*=-1;
+          if (f.y<60) f.y=60; if (f.y>SAND()-30) f.y=SAND()-30;
+          if (Math.random()<0.01) f.vx=(Math.random()<.5?-1:1)*(.6+Math.random());
+        }
+        zeichneFischAuf(ctx, f, 1);
+      }
+      // Blasen
+      for (const b of blasen){ b.y-=b.v; b.x+=Math.sin(b.y/40)*0.3; }
+      blasen = blasen.filter(b => b.y>-10); while (blasen.length<18) neueBlase();
+      ctx.strokeStyle="rgba(255,255,255,.3)"; ctx.lineWidth=1.5;
+      for (const b of blasen){ ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,6.2832); ctx.stroke(); }
+      requestAnimationFrame(frame);
+    }
+    frame();
+
+    // Füttern per Tipp ins Wasser
+    function futterAb(x){ for (let i=0;i<3;i++) futter.push({ x:x+(Math.random()-0.5)*30, y:20, vy:0.8+Math.random()*0.6 }); }
+    cv.addEventListener("pointerdown", e => futterAb(e.clientX));
+
+    // Fisch-Designer
+    const fiOverlay = document.getElementById("fiOverlay");
+    const pcv = document.getElementById("preview"), pctx = pcv.getContext("2d");
+    function vorschau() {
+      pctx.clearRect(0,0,pcv.width,pcv.height);
+      zeichneFischAuf(pctx, { x:pcv.width/2, y:pcv.height/2, dir:1, wob:0, hunger:0,
+        color:document.getElementById("f_color").value, shape:document.getElementById("f_shape").value,
+        size:parseFloat(document.getElementById("f_size").value), name:"" }, 1.4);
+    }
+    const sizeNamen = {"0.6":"winzig","0.7":"sehr klein","0.8":"klein","0.9":"klein","1":"mittel","1.1":"mittel",
+      "1.2":"groß","1.3":"groß","1.4":"sehr groß","1.5":"sehr groß","1.6":"riesig","1.7":"riesig","1.8":"riesig"};
+    ["f_color","f_shape","f_size"].forEach(id => document.getElementById(id).addEventListener("input", () => {
+      document.getElementById("sizeVal").textContent = sizeNamen[document.getElementById("f_size").value]||"mittel"; vorschau(); }));
+    document.getElementById("fishAdd").onclick = () => { document.getElementById("f_name").value=""; fiOverlay.classList.add("show"); vorschau(); };
+    document.getElementById("f_cancel").onclick = () => fiOverlay.classList.remove("show");
+    document.getElementById("f_save").onclick = async () => {
+      const body = { name:document.getElementById("f_name").value.trim()||"Fisch", color:document.getElementById("f_color").value,
+        shape:document.getElementById("f_shape").value, size:parseFloat(document.getElementById("f_size").value), by:document.getElementById("f_by").value };
+      await fetch("/api/fish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).catch(()=>{});
+      fiOverlay.classList.remove("show"); ladeFische();
+    };
+
+    // ===================== START =====================
+    async function wach(){ try { if ("wakeLock" in navigator) await navigator.wakeLock.request("screen"); } catch(e){} }
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState==="visible"){ wach(); ladeTermine(); } });
+    tick(); setInterval(tick, 1000);
+    ladeTermine(); setInterval(ladeTermine, 60000);
+    setInterval(() => location.reload(), 60*60*1000);
+    wach();
   </script>
 </body>
 </html>
