@@ -35,7 +35,8 @@
     .date { font-size: 2.3vw; color: #cfe8ff; margin-top: 8px; text-transform: capitalize; }
 
     /* Termine-Panel rechts (Glas) */
-    .today { position: absolute; top: 24px; right: 24px; bottom: 24px; width: 34%;
+    .today { position: absolute; top: 24px; right: 24px; width: 34%;
+      max-height: calc(100vh - 48px);
       background: rgba(6,28,44,.42); border: 1px solid rgba(255,255,255,.14); border-radius: 22px;
       backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
       padding: 24px 26px; display: flex; flex-direction: column; pointer-events: auto;
@@ -45,7 +46,7 @@
     .mini { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18);
       background: rgba(74,168,255,.2); color: var(--text); font-size: 24px; line-height: 1; cursor: pointer; }
     .mini:active { transform: scale(.94); }
-    .events { list-style: none; overflow-y: auto; flex: 1; }
+    .events { list-style: none; overflow-y: auto; max-height: calc(100vh - 170px); }
     .event { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,.1); }
     .event:last-child { border-bottom: none; }
     .event .time { font-size: 1.8vw; font-weight: 600; min-width: 4.3em; color: var(--accent); }
@@ -153,7 +154,8 @@
         <div><label>Farbe</label><input id="f_color" type="color" value="#ffaa33" /></div>
         <div><label>Form</label>
           <select id="f_shape"><option value="klassisch">Klassisch</option>
-            <option value="rund">Rund</option><option value="lang">Lang</option></select></div>
+            <option value="rund">Rund (Kugelfisch)</option><option value="lang">Lang (Aal)</option>
+            <option value="breit">Breit (Diskus)</option><option value="pfeil">Schlank (Pfeil)</option></select></div>
       </div>
       <label>Größe: <span id="sizeVal">mittel</span></label>
       <input id="f_size" type="range" min="0.6" max="1.8" step="0.1" value="1" />
@@ -235,9 +237,10 @@
 
     let fische = [], futter = [], pflanzen = [], blasen = [], deko = [], gaffer = null;
     function bauePflanzen() {
-      pflanzen = []; const n = Math.max(4, Math.floor(W/220));
-      for (let i=0;i<n;i++) pflanzen.push({ x:(W/n)*i+40+Math.random()*60, h:80+Math.random()*120,
-        farbe:["#2e8b57","#3cb371","#228b22","#5fa85f"][i%4], phase:Math.random()*6.28 });
+      pflanzen = []; const n = Math.max(7, Math.floor(W/120));
+      for (let i=0;i<n;i++) pflanzen.push({ x:(W/n)*i+20+Math.random()*50, h:70+Math.random()*140,
+        farbe:["#2e8b57","#3cb371","#228b22","#5fa85f","#1f7a46","#6fbf73"][i%6], phase:Math.random()*6.28,
+        typ: Math.random()<0.4 ? "busch" : "strang", breite: 5+Math.random()*5 });
     }
     bauePflanzen(); addEventListener("resize", bauePflanzen);
 
@@ -245,10 +248,13 @@
       deko = [];
       deko.push({ typ: "statue", x: W * 0.28 });
       deko.push({ typ: "truhe", x: W * 0.72 });
-      const steine = Math.max(3, Math.floor(W / 420));
-      for (let i = 0; i < steine; i++) deko.push({ typ: "stein", x: 70 + Math.random() * (W - 140), s: 16 + Math.random() * 22 });
-      const muscheln = Math.max(3, Math.floor(W / 360));
-      for (let i = 0; i < muscheln; i++) deko.push({ typ: "muschel", x: 50 + Math.random() * (W - 100), farbe: ["#e9c6c0", "#f0d9a0", "#cfe0e6"][i % 3] });
+      const steine = Math.max(5, Math.floor(W / 240));
+      for (let i = 0; i < steine; i++) deko.push({ typ: "stein", x: 60 + Math.random() * (W - 120), s: 14 + Math.random() * 24 });
+      const muscheln = Math.max(5, Math.floor(W / 230));
+      for (let i = 0; i < muscheln; i++) deko.push({ typ: "muschel", x: 40 + Math.random() * (W - 80), farbe: ["#e9c6c0", "#f0d9a0", "#cfe0e6", "#f2b8c6"][i % 4] });
+      const korallen = Math.max(3, Math.floor(W / 360));
+      for (let i = 0; i < korallen; i++) deko.push({ typ: "koralle", x: 50 + Math.random() * (W - 100),
+        h: 50 + Math.random() * 50, farbe: ["#ff7e6b", "#ff9eb5", "#ffb347", "#d98cff"][i % 4], phase: Math.random() * 6.28 });
     }
     baueDeko(); addEventListener("resize", baueDeko);
 
@@ -277,7 +283,11 @@
       c.fillStyle = f.color;
       const tailLen = f.shape==="lang" ? s*1.1 : s*0.8;
       c.beginPath(); c.moveTo(-s*0.7,0); c.lineTo(-s*0.7-tailLen,-s*0.5+wob*s); c.lineTo(-s*0.7-tailLen,s*0.5+wob*s); c.closePath(); c.fill();
-      let bw=s, bh=s*0.6; if (f.shape==="rund"){bw=s*0.9;bh=s*0.85;} if (f.shape==="lang"){bw=s*1.5;bh=s*0.4;}
+      let bw=s, bh=s*0.6;
+      if (f.shape==="rund"){bw=s*0.9;bh=s*0.85;}
+      else if (f.shape==="lang"){bw=s*1.5;bh=s*0.4;}
+      else if (f.shape==="breit"){bw=s*0.85;bh=s*1.0;}
+      else if (f.shape==="pfeil"){bw=s*1.35;bh=s*0.38;}
       c.beginPath(); c.ellipse(0,0,bw,bh,0,0,6.2832); c.fill();
       c.beginPath(); c.moveTo(-s*0.1,-bh); c.quadraticCurveTo(s*0.1,-bh-s*0.5,s*0.4,-bh*0.6); c.closePath(); c.fill();
       c.fillStyle="#fff"; c.beginPath(); c.arc(bw*0.55,-bh*0.2,s*0.14,0,6.2832); c.fill();
@@ -309,10 +319,19 @@
       ctx.fillStyle = "#7d5832"; ctx.beginPath(); ctx.moveTo(x-w/2, b-h); ctx.quadraticCurveTo(x, b-h-24, x+w/2, b-h); ctx.closePath(); ctx.fill();
       ctx.fillStyle = "#d4af37"; ctx.fillRect(x-w/2, b-h-2, w, 5); ctx.fillRect(x-6, b-h, 12, h);
       ctx.beginPath(); ctx.arc(x, b-h+12, 5, 0, 6.2832); ctx.fill(); }
+    function zeichneKoralle(x, h, farbe, phase) { const b = SAND();
+      ctx.strokeStyle = farbe; ctx.lineCap = "round"; const t = performance.now()/1000;
+      const sway = Math.sin(t*0.7 + phase) * 4;
+      ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(x, b); ctx.lineTo(x + sway, b - h); ctx.stroke();
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(x + sway*0.5, b - h*0.5); ctx.lineTo(x - 16 + sway, b - h*0.85); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + sway*0.6, b - h*0.6); ctx.lineTo(x + 16 + sway, b - h*0.95); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + sway*0.4, b - h*0.35); ctx.lineTo(x - 12 + sway, b - h*0.55); ctx.stroke(); }
     function zeichneDeko() {
       for (const d of deko) {
         if (d.typ === "stein") zeichneStein(d.x, d.s);
         else if (d.typ === "muschel") zeichneMuschel(d.x, d.farbe);
+        else if (d.typ === "koralle") zeichneKoralle(d.x, d.h, d.farbe, d.phase);
         else if (d.typ === "statue") zeichneStatue(d.x);
         else if (d.typ === "truhe") zeichneTruhe(d.x);
       }
@@ -341,9 +360,17 @@
       if (truhe && Math.random() < 0.04) blasen.push({ x: truhe.x + (Math.random()-0.5)*30, y: SAND()-40, r: 2+Math.random()*3, v: 0.6+Math.random() });
       // Pflanzen
       const t = performance.now()/1000;
-      for (const p of pflanzen){ ctx.strokeStyle=p.farbe; ctx.lineWidth=8; ctx.lineCap="round";
-        ctx.beginPath(); ctx.moveTo(p.x,SAND()); const sway=Math.sin(t+p.phase)*18;
-        ctx.quadraticCurveTo(p.x+sway*0.5,SAND()-p.h*0.5,p.x+sway,SAND()-p.h); ctx.stroke(); }
+      for (const p of pflanzen){ ctx.strokeStyle=p.farbe; ctx.lineCap="round";
+        const sway=Math.sin(t+p.phase)*18;
+        if (p.typ === "busch") {
+          for (let k=-2;k<=2;k++){ ctx.lineWidth=p.breite*0.8;
+            const bx=p.x+k*7, bh=p.h*(0.6+Math.abs(k)*0.08), sw=sway*(1-Math.abs(k)*0.15)+k*4;
+            ctx.beginPath(); ctx.moveTo(bx,SAND());
+            ctx.quadraticCurveTo(bx+sw*0.5,SAND()-bh*0.5,bx+sw,SAND()-bh); ctx.stroke(); }
+        } else { ctx.lineWidth=p.breite;
+          ctx.beginPath(); ctx.moveTo(p.x,SAND());
+          ctx.quadraticCurveTo(p.x+sway*0.5,SAND()-p.h*0.5,p.x+sway,SAND()-p.h); ctx.stroke(); }
+      }
       // Futter
       for (const fo of futter) fo.y += fo.vy; futter = futter.filter(fo => fo.y < SAND());
       ctx.fillStyle="#c98a3a"; for (const fo of futter){ ctx.beginPath(); ctx.arc(fo.x,fo.y,4,0,6.2832); ctx.fill(); }
