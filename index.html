@@ -235,9 +235,9 @@
     addEventListener("resize", resize); resize();
     const SAND = () => H - 60;
 
-    let fische = [], futter = [], pflanzen = [], blasen = [], deko = [], gaffer = null;
+    let fische = [], futter = [], pflanzen = [], blasen = [], deko = [], schiff = null, hoehle = null, gaffUhr = false, gaffKal = false;
     function bauePflanzen() {
-      pflanzen = []; const n = Math.max(7, Math.floor(W/120));
+      pflanzen = []; const n = Math.max(9, Math.floor(W/95));
       for (let i=0;i<n;i++) pflanzen.push({ x:(W/n)*i+20+Math.random()*50, h:70+Math.random()*140,
         farbe:["#2e8b57","#3cb371","#228b22","#5fa85f","#1f7a46","#6fbf73"][i%6], phase:Math.random()*6.28,
         typ: Math.random()<0.4 ? "busch" : "strang", breite: 5+Math.random()*5 });
@@ -246,8 +246,13 @@
 
     function baueDeko() {
       deko = [];
-      deko.push({ typ: "statue", x: W * 0.28 });
-      deko.push({ typ: "truhe", x: W * 0.72 });
+      const sy = SAND();
+      // Gesunkenes Schiff + Höhle (mit Öffnung "mouth" und Innenpunkt "in")
+      schiff = { typ: "schiff", x: W * 0.45, mouthX: W * 0.45 + 10, mouthY: sy - 50, inX: W * 0.45 + 10, inY: sy - 48 };
+      hoehle = { typ: "hoehle", x: W * 0.86, mouthX: W * 0.86, mouthY: sy - 40, inX: W * 0.86, inY: sy - 32 };
+      deko.push(schiff, hoehle);
+      deko.push({ typ: "statue", x: W * 0.18 });
+      deko.push({ typ: "truhe", x: W * 0.66 });
       const steine = Math.max(5, Math.floor(W / 240));
       for (let i = 0; i < steine; i++) deko.push({ typ: "stein", x: 60 + Math.random() * (W - 120), s: 14 + Math.random() * 24 });
       const muscheln = Math.max(5, Math.floor(W / 230));
@@ -270,8 +275,9 @@
           if (v) { v.hunger=h; v.name=d.name; v.color=d.color; v.shape=d.shape; v.size=Number(d.size); return v; }
           return { id:d.id, name:d.name, color:d.color, shape:d.shape, size:Number(d.size)||1,
             x:Math.random()*W, y:80+Math.random()*(SAND()-140), vx:(Math.random()<.5?-1:1)*(.6+Math.random()),
-            dir:1, hunger:h, wob:Math.random()*6.28 };
+            dir:1, hunger:h, wob:Math.random()*6.28, state:null };
         });
+        gaffUhr = false; gaffKal = false; // Reservierungen zuruecksetzen
       } catch (e) {}
     }
     ladeFische(); setInterval(ladeFische, 30000);
@@ -327,9 +333,29 @@
       ctx.beginPath(); ctx.moveTo(x + sway*0.5, b - h*0.5); ctx.lineTo(x - 16 + sway, b - h*0.85); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(x + sway*0.6, b - h*0.6); ctx.lineTo(x + 16 + sway, b - h*0.95); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(x + sway*0.4, b - h*0.35); ctx.lineTo(x - 12 + sway, b - h*0.55); ctx.stroke(); }
+    function zeichneSchiff(x) { const b = SAND();
+      ctx.save(); ctx.translate(x, b); ctx.rotate(-0.08);
+      ctx.fillStyle = "#5b4327";
+      ctx.beginPath(); ctx.moveTo(-110,-6); ctx.lineTo(110,-6);
+      ctx.quadraticCurveTo(150,-6,120,-66); ctx.lineTo(-100,-66);
+      ctx.quadraticCurveTo(-140,-66,-110,-6); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,.22)"; ctx.lineWidth = 2;
+      for (let i=1;i<4;i++){ ctx.beginPath(); ctx.moveTo(-118,-6-i*16); ctx.lineTo(118,-6-i*16); ctx.stroke(); }
+      ctx.fillStyle = "#16252d"; ctx.beginPath(); ctx.ellipse(10,-48,27,20,0,0,6.2832); ctx.fill();
+      ctx.strokeStyle = "#4a3720"; ctx.lineWidth = 8; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(45,-58); ctx.lineTo(72,-150); ctx.stroke();
+      ctx.restore(); }
+    function zeichneHoehle(x) { const b = SAND();
+      ctx.fillStyle = "#565b63"; ctx.beginPath(); ctx.moveTo(x-82,b);
+      ctx.quadraticCurveTo(x-82,b-112,x,b-112); ctx.quadraticCurveTo(x+82,b-112,x+82,b); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.06)"; ctx.beginPath(); ctx.ellipse(x-34,b-82,22,15,0,0,6.2832); ctx.fill();
+      ctx.fillStyle = "#0b1920"; ctx.beginPath(); ctx.moveTo(x-30,b);
+      ctx.quadraticCurveTo(x-30,b-56,x,b-56); ctx.quadraticCurveTo(x+30,b-56,x+30,b); ctx.closePath(); ctx.fill(); }
     function zeichneDeko() {
       for (const d of deko) {
-        if (d.typ === "stein") zeichneStein(d.x, d.s);
+        if (d.typ === "schiff") zeichneSchiff(d.x);
+        else if (d.typ === "hoehle") zeichneHoehle(d.x);
+        else if (d.typ === "stein") zeichneStein(d.x, d.s);
         else if (d.typ === "muschel") zeichneMuschel(d.x, d.farbe);
         else if (d.typ === "koralle") zeichneKoralle(d.x, d.h, d.farbe, d.phase);
         else if (d.typ === "statue") zeichneStatue(d.x);
@@ -342,6 +368,76 @@
       if (!fuetterPuffer.size) return; const ids=[...fuetterPuffer]; fuetterPuffer.clear();
       ids.forEach(id => fetch("/api/fish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"feed",id})}).catch(()=>{}));
     }, 2000);
+
+    // ---- Fisch-Verhalten ----
+    function zielAn(f, tx, ty, sp) {
+      const a = Math.atan2(ty - f.y, tx - f.x);
+      f.x += Math.cos(a) * sp; f.y += Math.sin(a) * sp; f.dir = Math.cos(a) >= 0 ? 1 : -1;
+      return Math.hypot(tx - f.x, ty - f.y);
+    }
+    function neuerKurs(f) { f.vx = (Math.random() < .5 ? -1 : 1) * (.6 + Math.random()); }
+    function freigeben(f) {
+      if (f.state === "uhr" || f.state === "halt_uhr") gaffUhr = false;
+      if (f.state === "kalender" || f.state === "halt_kal") gaffKal = false;
+      f.state = null; f.hidden = false; f.ziel = null; f.buddy = null;
+    }
+    function waehleAktion(f, now) {
+      const r = Math.random();
+      if (r < 0.16 && !gaffUhr) { gaffUhr = true; f.state = "uhr"; }
+      else if (r < 0.32 && !gaffKal) { gaffKal = true; f.state = "kalender"; }
+      else if (r < 0.50 && schiff) { f.state = "zuVersteck"; f.ziel = schiff; }
+      else if (r < 0.64 && hoehle) { f.state = "zuVersteck"; f.ziel = hoehle; }
+      else if (r < 0.86 && fische.length > 1) {
+        let b; do { b = fische[(Math.random() * fische.length) | 0]; } while (b === f);
+        f.buddy = b; f.state = "folgen"; f.timer = now + 3000 + Math.random() * 3000;
+      }
+    }
+    function updateFisch(f, now) {
+      f.wob += 0.15; f.hunger = Math.min(1, (f.hunger || 0) + 0.000002);
+      const tempo = 1 + (f.hunger || 0) * 0.8;
+
+      // Futter hat Vorrang (ausser der Fisch ist gerade im Versteck)
+      if (!f.hidden && f.state !== "drin" && futter.length) {
+        let ziel = null, best = 1e9;
+        for (const fo of futter) { const d = Math.hypot(fo.x - f.x, fo.y - f.y); if (d < best) { best = d; ziel = fo; } }
+        if (ziel && best < 420) {
+          freigeben(f);
+          zielAn(f, ziel.x, ziel.y, 1.7 * tempo);
+          if (best < 14) { f.hunger = 0; fuetterPuffer.add(f.id); futter = futter.filter(x => x !== ziel); }
+          zeichneFischAuf(ctx, f, 1); return;
+        }
+      }
+
+      switch (f.state) {
+        case "uhr":
+          if (zielAn(f, W * 0.17, H * 0.24, 1.8) < 45) { f.state = "halt_uhr"; f.timer = now + 3500; } break;
+        case "halt_uhr": f.dir = -1; f.y += Math.sin(f.wob) * 0.4;
+          if (now > f.timer) { f.state = null; gaffUhr = false; neuerKurs(f); } break;
+        case "kalender":
+          if (zielAn(f, W * 0.60, H * 0.30, 1.8) < 45) { f.state = "halt_kal"; f.timer = now + 3500; } break;
+        case "halt_kal": f.dir = 1; f.y += Math.sin(f.wob) * 0.4;
+          if (now > f.timer) { f.state = null; gaffKal = false; neuerKurs(f); } break;
+        case "zuVersteck": {
+          const s = f.ziel; if (!s) { f.state = null; break; }
+          if (zielAn(f, s.mouthX, s.mouthY, 1.6) < 26) { f.state = "drin"; f.timer = now + 2000 + Math.random() * 3500; }
+          break; }
+        case "drin": f.hidden = true; zielAn(f, f.ziel.inX, f.ziel.inY, 1.0);
+          if (now > f.timer) f.state = "raus"; break;   // wird nicht gezeichnet
+        case "raus": { f.hidden = false; const s = f.ziel;
+          if (zielAn(f, s.mouthX, s.mouthY - 18, 1.6) < 22) { f.state = null; f.ziel = null; neuerKurs(f); } break; }
+        case "folgen": {
+          const b = f.buddy;
+          if (!b || now > f.timer) { f.state = null; f.buddy = null; neuerKurs(f); break; }
+          zielAn(f, b.x - 26 * b.dir, b.y, 1.3 * tempo); break; }
+        default:
+          f.x += f.vx * tempo; f.y += Math.sin(f.wob) * 0.6; f.dir = f.vx >= 0 ? 1 : -1;
+          if (f.x < 40 || f.x > W - 40) f.vx *= -1;
+          if (f.y < 60) f.y = 60; if (f.y > SAND() - 30) f.y = SAND() - 30;
+          if (Math.random() < 0.01) neuerKurs(f);
+          if (Math.random() < 0.004) waehleAktion(f, now);
+      }
+      if (f.state !== "drin" && !f.hidden) zeichneFischAuf(ctx, f, 1);
+    }
 
     function frame() {
       const g = ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,"#0a4a6e"); g.addColorStop(1,"#06283d");
@@ -374,38 +470,9 @@
       // Futter
       for (const fo of futter) fo.y += fo.vy; futter = futter.filter(fo => fo.y < SAND());
       ctx.fillStyle="#c98a3a"; for (const fo of futter){ ctx.beginPath(); ctx.arc(fo.x,fo.y,4,0,6.2832); ctx.fill(); }
-      // Fische
-      for (const f of fische) {
-        f.wob += 0.15; f.hunger = Math.min(1,(f.hunger||0)+0.000002);
-        // Spielerei: ab und zu schwimmt ein Fisch zur Uhr und schaut sie an
-        if (!gaffer && !futter.length && Math.random() < 0.0005) { gaffer = f; f.state = "zur_uhr"; }
-        if (f === gaffer) {
-          const ux = W*0.17, uy = H*0.24;
-          if (f.state === "zur_uhr") {
-            const a = Math.atan2(uy-f.y, ux-f.x);
-            f.x += Math.cos(a)*1.8; f.y += Math.sin(a)*1.8; f.dir = Math.cos(a)>=0?1:-1;
-            if (Math.hypot(ux-f.x, uy-f.y) < 45) { f.state = "gucken"; f.guckBis = performance.now()+4000; }
-          } else {
-            f.dir = -1; f.y += Math.sin(f.wob)*0.4;
-            if (performance.now() > f.guckBis) { f.state = null; gaffer = null; f.vx = (Math.random()<.5?-1:1)*(.6+Math.random()); }
-          }
-          zeichneFischAuf(ctx, f, 1); continue;
-        }
-        let ziel=null, best=1e9;
-        for (const fo of futter){ const d=Math.hypot(fo.x-f.x,fo.y-f.y); if (d<best){best=d;ziel=fo;} }
-        const tempo = 1 + (f.hunger||0)*0.8;
-        if (ziel && best < 400) {
-          const a = Math.atan2(ziel.y-f.y, ziel.x-f.x);
-          f.x += Math.cos(a)*1.6*tempo; f.y += Math.sin(a)*1.6*tempo; f.dir = Math.cos(a)>=0?1:-1;
-          if (best < 14){ f.hunger=0; fuetterPuffer.add(f.id); futter = futter.filter(x=>x!==ziel); }
-        } else {
-          f.x += f.vx*tempo; f.y += Math.sin(f.wob)*0.6; f.dir = f.vx>=0?1:-1;
-          if (f.x<40||f.x>W-40) f.vx*=-1;
-          if (f.y<60) f.y=60; if (f.y>SAND()-30) f.y=SAND()-30;
-          if (Math.random()<0.01) f.vx=(Math.random()<.5?-1:1)*(.6+Math.random());
-        }
-        zeichneFischAuf(ctx, f, 1);
-      }
+      // Fische (eigene Verhaltenslogik)
+      const jetzt = performance.now();
+      for (const f of fische) updateFisch(f, jetzt);
       // Blasen
       for (const b of blasen){ b.y-=b.v; b.x+=Math.sin(b.y/40)*0.3; }
       blasen = blasen.filter(b => b.y>-10); while (blasen.length<18) neueBlase();
