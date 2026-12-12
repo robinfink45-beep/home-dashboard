@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@neondatabase/serverless": "^0.9.0",
-    "node-ical": "^0.20.1"
+    "@neondatabase/serverless": "^0.9.0"
   }
 }
