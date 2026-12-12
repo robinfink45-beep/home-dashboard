@@ -530,9 +530,9 @@
     let nachtF = 0;
     function nachtFaktor() {
       const h = new Date().getHours() + new Date().getMinutes() / 60;
-      if (h >= 21 || h < 5) return 1;
-      if (h >= 20 && h < 21) return h - 20;      // abends dunkler werden
-      if (h >= 5 && h < 6) return 1 - (h - 5);   // morgens heller werden
+      if (h >= 23 || h < 5) return 1;                  // tiefe Nacht: dunkel
+      if (h >= 22 && h < 23) return h - 22;            // ab 22 Uhr langsam dunkler
+      if (h >= 5 && h < 6.5) return 1 - (h - 5) / 1.5; // morgens heller werden
       return 0;
     }
 
@@ -570,8 +570,8 @@
 
     let fische = [], futter = [], pflanzen = [], blasen = [], deko = [], schiff = null, hoehle = null, gaffUhr = false, gaffKal = false;
     function bauePflanzen() {
-      pflanzen = []; const n = Math.max(9, Math.floor(W/95));
-      for (let i=0;i<n;i++) pflanzen.push({ x:(W/n)*i+20+Math.random()*50, h:70+Math.random()*140,
+      pflanzen = []; const n = Math.max(14, Math.floor(W/62));
+      for (let i=0;i<n;i++) pflanzen.push({ x:(W/n)*i+15+Math.random()*45, h:80+Math.random()*170,
         farbe:["#2e8b57","#3cb371","#228b22","#5fa85f","#1f7a46","#6fbf73"][i%6], phase:Math.random()*6.28,
         typ: Math.random()<0.4 ? "busch" : "strang", breite: 5+Math.random()*5 });
     }
@@ -590,6 +590,9 @@
       for (let i = 0; i < steine; i++) deko.push({ typ: "stein", x: 60 + Math.random() * (W - 120), s: 14 + Math.random() * 24 });
       const muscheln = Math.max(5, Math.floor(W / 230));
       for (let i = 0; i < muscheln; i++) deko.push({ typ: "muschel", x: 40 + Math.random() * (W - 80), farbe: ["#e9c6c0", "#f0d9a0", "#cfe0e6", "#f2b8c6"][i % 4] });
+      const seesterne = Math.max(1, Math.floor(W / 620));
+      for (let i = 0; i < seesterne; i++) deko.push({ typ: "seestern", x: 60 + Math.random() * (W - 120), farbe: ["#ff8c42","#e76f51","#f4a261"][i % 3], rot: Math.random()*6.28 });
+      deko.push({ typ: "stein", x: Math.round(W*0.28), s: 16 }); // Sprudler-Stein
       const korallen = Math.max(3, Math.floor(W / 360));
       for (let i = 0; i < korallen; i++) deko.push({ typ: "koralle", x: 50 + Math.random() * (W - 100),
         h: 50 + Math.random() * 50, farbe: ["#ff7e6b", "#ff9eb5", "#ffb347", "#d98cff"][i % 4], phase: Math.random() * 6.28 });
@@ -645,6 +648,23 @@
     function stupse(sel){ const el=document.querySelector(sel); if(!el) return;
       const now=performance.now(); if(now<stupsSperre) return; stupsSperre=now+1200;
       el.classList.remove("nudge"); void el.offsetWidth; el.classList.add("nudge"); }
+
+    // Vordergrund-Algen (Fische können sich dahinter verstecken)
+    let algenVorn = [];
+    function baueAlgen(){ algenVorn=[]; const n=Math.max(3, Math.floor(W/380));
+      for(let i=0;i<n;i++) algenVorn.push({ x:(W/(n+1))*(i+1)+(Math.random()-0.5)*120, h:160+Math.random()*130,
+        phase:Math.random()*6.28, farbe:["#1f6f3e","#248a4a","#2e8b57","#1a7d57"][i%4], halme:3+Math.floor(Math.random()*3) }); }
+    baueAlgen(); addEventListener("resize", baueAlgen);
+    function zeichneAlgenVorn(t){
+      for(const a of algenVorn){ ctx.save(); ctx.strokeStyle=a.farbe; ctx.globalAlpha=0.92; ctx.lineCap="round";
+        for(let k=0;k<a.halme;k++){ const off=(k-(a.halme-1)/2)*11, sway=Math.sin(t*0.8+a.phase+k)*22;
+          ctx.lineWidth=7+(k%2)*3; ctx.beginPath(); ctx.moveTo(a.x+off,SAND());
+          ctx.quadraticCurveTo(a.x+off+sway*0.5, SAND()-a.h*0.55, a.x+off+sway, SAND()-a.h); ctx.stroke(); }
+        ctx.restore(); }
+    }
+
+    // einfacher Hash für Fisch-Muster
+    function hashNum(str){ let h=0; str=String(str||""); for(let i=0;i<str.length;i++){ h=(h*31+str.charCodeAt(i))|0; } return Math.abs(h); }
 
     async function ladeFische() {
       try {
@@ -702,6 +722,12 @@
       for (let gx=-bw+s*0.1; gx<bw; gx+=s*0.3)
         for (let gy=-bh; gy<bh; gy+=s*0.24)
           { c.beginPath(); c.arc(gx + (Math.round(gy/(s*0.24))%2)*s*0.15, gy, s*0.17, Math.PI*0.2, Math.PI*0.8); c.stroke(); }
+      // Muster je Fisch (Streifen / Punkte) für mehr Charakter
+      const muster = (f.muster!==undefined) ? f.muster : (f.muster = hashNum(f.id||f.name) % 3);
+      if (muster===1){ c.strokeStyle="rgba(0,0,0,.2)"; c.lineWidth=Math.max(2,s*0.09);
+        for (let sx=-bw*0.45; sx<bw*0.85; sx+=s*0.3){ c.beginPath(); c.moveTo(sx,-bh); c.lineTo(sx-s*0.14,bh); c.stroke(); } }
+      else if (muster===2){ c.fillStyle="rgba(255,255,255,.24)";
+        for (let gx=-bw*0.5; gx<bw*0.75; gx+=s*0.34) for (let gy=-bh*0.55; gy<bh*0.6; gy+=s*0.32){ c.beginPath(); c.arc(gx,gy,s*0.075,0,6.2832); c.fill(); } }
       c.fillStyle = "rgba(255,255,255,.16)"; c.beginPath(); c.ellipse(-s*0.1,-bh*0.5,bw*0.6,bh*0.3,0,0,6.2832); c.fill();
       c.restore();
       // Brustflosse (flattert)
@@ -772,6 +798,15 @@
       ctx.fillStyle = "rgba(255,255,255,.06)"; ctx.beginPath(); ctx.ellipse(x-34,b-82,22,15,0,0,6.2832); ctx.fill();
       ctx.fillStyle = "#0b1920"; ctx.beginPath(); ctx.moveTo(x-30,b);
       ctx.quadraticCurveTo(x-30,b-56,x,b-56); ctx.quadraticCurveTo(x+30,b-56,x+30,b); ctx.closePath(); ctx.fill(); }
+    function zeichneSeestern(x, farbe, rot) { const b = SAND();
+      ctx.save(); ctx.translate(x, b - 6); ctx.rotate(rot); ctx.fillStyle = farbe;
+      ctx.beginPath();
+      for (let i=0;i<10;i++){ const ang=Math.PI/5*i - Math.PI/2, rr=i%2?6:15, px=Math.cos(ang)*rr, py=Math.sin(ang)*rr*0.7;
+        if (i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py); }
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle="rgba(255,255,255,.28)";
+      for (let i=0;i<5;i++){ const ang=Math.PI/2.5*i - Math.PI/2; ctx.beginPath(); ctx.arc(Math.cos(ang)*7, Math.sin(ang)*5, 1.6, 0, 6.2832); ctx.fill(); }
+      ctx.restore(); }
     function zeichneDeko() {
       for (const d of deko) {
         if (d.typ === "schiff") zeichneSchiff(d.x);
@@ -781,6 +816,7 @@
         else if (d.typ === "koralle") zeichneKoralle(d.x, d.h, d.farbe, d.phase);
         else if (d.typ === "statue") zeichneStatue(d.x);
         else if (d.typ === "truhe") zeichneTruhe(d.x);
+        else if (d.typ === "seestern") zeichneSeestern(d.x, d.farbe, d.rot);
       }
     }
 
@@ -831,6 +867,19 @@
       const c = charOf(f);
       const burst = (f.burst && now < f.burst) ? 1.9 : 1;
       const tempo = (1 + (f.hunger || 0) * 0.8) * c.speed * (1 - 0.45 * nachtF) * burst;
+
+      // Nachts schlafen: kaum Bewegung, sinken sanft auf Ruhehöhe, treiben leicht
+      if (nachtF > 0.78 && f.state !== "fliehen" && f.state !== "zumTipp" && !futter.length) {
+        freigeben(f);
+        if (f.ruh == null) f.ruh = 24 + Math.random() * 46;
+        f.wob += 0.02;
+        f.x += Math.sin(f.wob) * 0.18;
+        if (f.x < -20) f.x = W + 20; else if (f.x > W + 20) f.x = -20;
+        const ruhY = SAND() - f.ruh;
+        f.y += (ruhY - f.y) * 0.004 + Math.sin(f.wob) * 0.07;
+        zeichneFischAuf(ctx, f, 1);
+        return;
+      }
 
       // Reaktion auf Antippen: schüchtern flieht, mutig kommt hin
       if (f.state === "fliehen") {
@@ -902,7 +951,9 @@
             }
           }
           f.x += f.vx * tempo; f.y += Math.sin(f.wob) * 0.6 + ySteer; f.dir = f.vx >= 0 ? 1 : -1;
-          if (f.x < 40 || f.x > W - 40) f.vx *= -1;
+          // quer durchs Becken: links raus -> rechts rein (und umgekehrt)
+          const rand = 34 + 26*f.size;
+          if (f.x < -rand) f.x = W + rand; else if (f.x > W + rand) f.x = -rand;
           if (f.y < 60) f.y = 60; if (f.y > SAND() - 30) f.y = SAND() - 30;
           if (Math.random() < 0.01) neuerKurs(f);
           if (Math.random() < 0.0035 * c.speed * (1 - 0.7 * nachtF)) f.burst = now + 450 + Math.random() * 550;
@@ -959,6 +1010,8 @@
       // Blasen aus der Schatztruhe
       const truhe = deko.find(d => d.typ === "truhe");
       if (truhe && Math.random() < 0.04) blasen.push({ x: truhe.x + (Math.random()-0.5)*30, y: SAND()-40, r: 2+Math.random()*3, v: 0.6+Math.random() });
+      // Sprudler-Stein: steter feiner Luftstrom (nachts schwächer)
+      if (Math.random() < 0.32 * (1 - 0.6*nachtF)) blasen.push({ x: W*0.28 + (Math.random()-0.5)*9, y: SAND()-8, r: 1+Math.random()*2.2, v: 0.8+Math.random()*0.7 });
       // Pflanzen
       for (const p of pflanzen){ ctx.strokeStyle=p.farbe; ctx.lineCap="round";
         const sway=Math.sin(t+p.phase)*18;
@@ -995,6 +1048,8 @@
       // Fische (eigene Verhaltenslogik)
       const jetzt = performance.now();
       for (const f of fische) updateFisch(f, jetzt);
+      // Vordergrund-Algen (Fische verschwinden teils dahinter)
+      zeichneAlgenVorn(t);
       // Blasen
       for (const b of blasen){ b.y-=b.v; b.x+=Math.sin(b.y/40)*0.3; }
       blasen = blasen.filter(b => b.y>-10); while (blasen.length<18) neueBlase();
