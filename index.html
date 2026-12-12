@@ -55,6 +55,7 @@
     .event .title { font-size: 1.6vw; }
     .event .who { font-size: 1vw; color: var(--muted); margin-top: 2px; }
     .event .del { color: var(--muted); font-size: 1.5vw; padding: 0 6px; cursor: pointer; opacity: .5; }
+    .event .src { font-size: 1.2vw; padding: 0 6px; opacity: .85; }
     .empty { color: var(--muted); font-size: 1.4vw; margin-top: 16px; }
     .schicht { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 11px 14px;
       background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); border-left-width: 4px;
@@ -107,7 +108,7 @@
       .clock { font-size: 22vw; } .date, .greeting { font-size: 5vw; }
       .today { margin: 12px; } .today h2 { font-size: 6vw; } .today h2 .count { font-size: 3.5vw; }
       .event .time { font-size: 5vw; } .event .title { font-size: 4.6vw; } .event .who { font-size: 3.2vw; }
-      .event .time.allday { font-size: 3.5vw; } .event .del { font-size: 5vw; } .empty { font-size: 4.5vw; }
+      .event .time.allday { font-size: 3.5vw; } .event .del { font-size: 5vw; } .event .src { font-size: 4vw; } .empty { font-size: 4.5vw; }
       .fishAdd { position: fixed; }
     }
   </style>
@@ -222,16 +223,18 @@
 
     // ===================== TERMINE =====================
     async function ladeTermine() {
-      try {
-        const res = await fetch("/api/events?date=" + heuteISO());
-        if (!res.ok) throw 0;
-        zeigeTermine(await res.json());
-        zeigeSchicht();
-        zeigeMuell();
-      } catch (e) {
-        document.getElementById("events").innerHTML = '<li class="empty">Verbindung zur Datenbank fehlt noch…</li>';
-        document.getElementById("count").textContent = "";
-      }
+      const heute = heuteISO();
+      let eigene = [], apple = [];
+      try { const r = await fetch("/api/events?date=" + heute); if (r.ok) eigene = await r.json(); } catch (e) {}
+      try { const r = await fetch("/api/ical?date=" + heute); if (r.ok) apple = await r.json(); } catch (e) {}
+      const alle = [
+        ...eigene.map(t => ({ time: t.time ? t.time.slice(0,5) : null, title: t.title, who: t.who || "", id: t.id })),
+        ...apple.map(a => ({ time: a.allDay ? null : (a.time || null), title: a.title, who: a.cal || "Apple", apple: true })),
+      ];
+      alle.sort((a, b) => (a.time || "").localeCompare(b.time || "") || a.title.localeCompare(b.title));
+      zeigeTermine(alle);
+      zeigeSchicht();
+      zeigeMuell();
     }
     function zeigeTermine(termine) {
       const liste = document.getElementById("events"), count = document.getElementById("count");
@@ -239,9 +242,11 @@
       if (!termine.length) { liste.innerHTML = '<li class="empty">Heute steht nichts an – frei! 🌟</li>'; count.textContent = ""; return; }
       count.textContent = "· " + termine.length + (termine.length === 1 ? " Termin" : " Termine");
       for (const t of termine) {
-        const li = document.createElement("li"); li.className = "event";
-        const zeit = t.time ? '<span class="time">' + t.time.slice(0,5) + "</span>" : '<span class="time allday">ganztägig</span>';
-        li.innerHTML = zeit + '<div class="body"><div class="title"></div><div class="who"></div></div><span class="del" data-id="' + t.id + '">×</span>';
+        const li = document.createElement("li"); li.className = "event" + (t.apple ? " apple" : "");
+        const zeit = t.time ? '<span class="time">' + t.time + "</span>" : '<span class="time allday">ganztägig</span>';
+        const del = t.apple ? '<span class="src" title="aus Apple Kalender">🍎</span>'
+                            : '<span class="del" data-id="' + t.id + '">×</span>';
+        li.innerHTML = zeit + '<div class="body"><div class="title"></div><div class="who"></div></div>' + del;
         li.querySelector(".title").textContent = t.title;
         li.querySelector(".who").textContent = t.who || "";
         liste.appendChild(li);
