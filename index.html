@@ -64,6 +64,51 @@
     .schicht b { font-weight: 600; }
     @media (max-width: 640px) { .schicht { font-size: 4vw; } }
 
+    /* Tag-Gruppen (Heute / Morgen) */
+    .tag { margin-bottom: 10px; }
+    .tagkopf { font-size: 1.25vw; font-weight: 700; color: #cfe8ff; margin: 6px 0 8px; opacity: .9; }
+    @media (max-width: 640px) { .tagkopf { font-size: 4.5vw; } }
+
+    /* Kalender-Ansicht (nach links wischen) */
+    #calView { position: fixed; inset: 0; z-index: 14; background: #06283d; color: var(--text);
+      transform: translateX(100%); transition: transform .3s ease; display: flex; flex-direction: column; padding: 2.4vh 2.2vw; }
+    #calView.open { transform: translateX(0); }
+    .calbar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    #calTitle { font-size: 2.4vw; font-weight: 700; margin-right: auto; text-transform: capitalize; }
+    .calnav { display: flex; align-items: center; gap: 8px; }
+    .chipbtn { height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid rgba(255,255,255,.18);
+      background: rgba(74,168,255,.18); color: var(--text); font-size: 1.2vw; cursor: pointer; }
+    .chipbtn:active, #calView .mini:active { transform: scale(.95); }
+    .calgridwrap { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .calhead { display: grid; grid-template-columns: repeat(7,1fr); gap: 6px; margin-bottom: 6px; }
+    .calhead div { font-size: 1.05vw; color: var(--muted); padding-left: 6px; }
+    .calbody { flex: 1; display: grid; grid-template-columns: repeat(7,1fr); grid-auto-rows: 1fr; gap: 6px; min-height: 0; }
+    .cell { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); border-radius: 10px;
+      padding: 5px 7px; overflow: hidden; display: flex; flex-direction: column; gap: 3px; min-height: 0; }
+    .cell.off { opacity: .35; }
+    .cell.heute { border-color: var(--accent); background: rgba(74,168,255,.12); }
+    .cell .tag-n { font-size: 1.1vw; font-weight: 600; }
+    .cell .pill { font-size: .82vw; padding: 1px 6px; border-radius: 7px; align-self: flex-start; color: #04203f; font-weight: 700; }
+    .cell .muell { display: flex; gap: 3px; }
+    .cell .muell .d { width: 9px; height: 9px; border-radius: 50%; }
+    .cell .ev { font-size: .82vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cell .ev .d { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+    .cell .more { font-size: .78vw; color: var(--muted); }
+    #calLegend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: 1vw; color: var(--muted); }
+    #calLegend .d { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+    .calweek { flex: 1; display: grid; grid-template-columns: repeat(7,1fr); gap: 6px; min-height: 0; }
+    .calweek .wday { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); border-radius: 10px;
+      padding: 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+    .calweek .wday.heute { border-color: var(--accent); background: rgba(74,168,255,.12); }
+    .calweek .wk { font-size: 1vw; color: var(--muted); } .calweek .wk b { color: var(--text); font-size: 1.3vw; }
+    .calweek .we { font-size: 1vw; } .calweek .we .t { color: var(--accent); font-weight: 600; margin-right: 6px; }
+    @media (max-width: 640px) {
+      #calTitle { font-size: 6vw; } .chipbtn { font-size: 3.5vw; }
+      .calhead div { font-size: 3vw; } .cell .tag-n { font-size: 3.2vw; }
+      .cell .pill, .cell .ev, .cell .more { font-size: 2.4vw; }
+      #calLegend { font-size: 3vw; } .calweek .we, .calweek .wk { font-size: 3vw; }
+    }
+
     /* dezenter Fisch-Hinzufügen-Knopf unten links */
     .fishAdd { position: absolute; left: 4vw; bottom: 4vh; pointer-events: auto;
       height: 52px; padding: 0 18px; border-radius: 26px; background: rgba(10,53,80,.5);
@@ -125,16 +170,32 @@
     </section>
 
     <section class="today">
-      <h2>Heute <span class="count" id="count"></span>
+      <h2>Heute &amp; Morgen <span class="count" id="count"></span>
+        <button class="mini" id="calBtn" title="Kalender öffnen">🗓️</button>
         <button class="mini" id="addEvent" title="Termin hinzufügen">+</button>
       </h2>
-      <div class="schicht" id="schicht" style="display:none"></div>
       <div class="schicht" id="muell" style="display:none"></div>
-      <ul class="events" id="events"></ul>
+      <div id="tage"></div>
     </section>
 
     <button class="fishAdd" id="fishAdd">🐠 <span>Fisch hinzufügen</span></button>
-    <div class="hint">Tippe ins Wasser, um die Fische zu füttern</div>
+    <div class="hint">Tippe ins Wasser, um die Fische zu füttern &nbsp;·&nbsp; ← wischen für den Kalender</div>
+  </div>
+
+  <!-- Kalender-Ansicht (nach links wischen) -->
+  <div id="calView">
+    <div class="calbar">
+      <button class="chipbtn" id="calBack" title="zurück">‹ Aquarium</button>
+      <div id="calTitle">Kalender</div>
+      <div class="calnav">
+        <button class="mini" id="calPrev" title="zurück">‹</button>
+        <button class="chipbtn" id="calToday">Heute</button>
+        <button class="mini" id="calNext" title="vor">›</button>
+        <button class="chipbtn" id="calMode">Woche</button>
+      </div>
+    </div>
+    <div id="calGrid"></div>
+    <div id="calLegend"></div>
   </div>
 
   <!-- Termin-Formular -->
@@ -222,40 +283,64 @@
     }
 
     // ===================== TERMINE =====================
-    async function ladeTermine() {
-      const heute = heuteISO();
-      let eigene = [], apple = [];
-      try { const r = await fetch("/api/events?date=" + heute); if (r.ok) eigene = await r.json(); } catch (e) {}
-      try { const r = await fetch("/api/ical?date=" + heute); if (r.ok) apple = await r.json(); } catch (e) {}
-      const alle = [
-        ...eigene.map(t => ({ time: t.time ? t.time.slice(0,5) : null, title: t.title, who: t.who || "", id: t.id, date: (t.date || "").slice(0,10) })),
-        ...apple.map(a => ({ time: a.allDay ? null : (a.time || null), title: a.title, who: a.cal || "Apple", apple: true })),
-      ];
-      alle.sort((a, b) => (a.time || "").localeCompare(b.time || "") || a.title.localeCompare(b.title));
-      zeigeTermine(alle);
-      zeigeSchicht();
-      zeigeMuell();
+    let DBE = [], APE = [];
+    const SHIFT_ZEIT = { "Früh": "06:00", "Spät": "13:00", "Nacht": "22:00", "Tag": "06:30" };
+    function isoPlus(n) { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); }
+    function itemsFor(iso) {
+      const a = DBE.filter(t => (t.date || "").slice(0,10) === iso)
+        .map(t => ({ date: iso, time: t.time ? t.time.slice(0,5) : null, title: t.title, who: t.who || "", id: t.id }));
+      const b = APE.filter(e => e.date === iso)
+        .map(e => ({ date: iso, time: e.allDay ? null : (e.time || null), title: e.title, who: e.cal || "Apple", apple: true, allDay: e.allDay }));
+      return [...a, ...b].sort((x, y) => (x.time || "").localeCompare(y.time || "") || x.title.localeCompare(y.title));
     }
-    function zeigeTermine(termine) {
-      const liste = document.getElementById("events"), count = document.getElementById("count");
-      liste.innerHTML = "";
-      if (!termine.length) { liste.innerHTML = '<li class="empty">Heute steht nichts an – frei! 🌟</li>'; count.textContent = ""; return; }
-      count.textContent = "· " + termine.length + (termine.length === 1 ? " Termin" : " Termine");
-      for (const t of termine) {
-        const li = document.createElement("li"); li.className = "event" + (t.apple ? " apple" : "");
-        const zeit = t.time ? '<span class="time">' + t.time + "</span>" : '<span class="time allday">ganztägig</span>';
-        const del = t.apple ? '<span class="src" title="aus Apple Kalender">🍎</span>'
-                            : '<span class="del" data-id="' + t.id + '">×</span>';
-        li.innerHTML = zeit + '<div class="body"><div class="title"></div><div class="who"></div></div>' + del;
-        li.querySelector(".title").textContent = t.title;
-        li.querySelector(".who").textContent = t.who || "";
-        if (!t.apple) { const b = li.querySelector(".body"); b.style.cursor = "pointer"; b.onclick = () => openEdit(t); }
-        liste.appendChild(li);
+    async function ladeTermine() {
+      try { const r = await fetch("/api/events"); if (r.ok) DBE = await r.json(); } catch (e) {}
+      try { const r = await fetch("/api/ical"); if (r.ok) APE = await r.json(); } catch (e) {}
+      renderPanel();
+      if (calOffen) renderKalender();
+    }
+    function buildEventLi(t) {
+      const li = document.createElement("li"); li.className = "event" + (t.apple ? " apple" : "");
+      const zeit = t.time ? '<span class="time">' + t.time + "</span>" : '<span class="time allday">ganztägig</span>';
+      const ende = t.apple ? '<span class="src" title="aus Apple Kalender">🍎</span>' : '<span class="del">×</span>';
+      li.innerHTML = zeit + '<div class="body"><div class="title"></div><div class="who"></div></div>' + ende;
+      li.querySelector(".title").textContent = t.title;
+      li.querySelector(".who").textContent = t.who || "";
+      if (!t.apple) {
+        const b = li.querySelector(".body"); b.style.cursor = "pointer"; b.onclick = () => openEdit(t);
+        li.querySelector(".del").onclick = async () => {
+          if (!confirm("Termin löschen?")) return;
+          await fetch("/api/events?id=" + t.id, { method: "DELETE" }); ladeTermine();
+        };
       }
-      liste.querySelectorAll(".del").forEach(x => x.onclick = async () => {
-        if (!confirm("Termin löschen?")) return;
-        await fetch("/api/events?id=" + x.dataset.id, { method: "DELETE" }); ladeTermine();
-      });
+      return li;
+    }
+    function renderPanel() {
+      zeigeMuell();
+      const cont = document.getElementById("tage"); if (!cont) return;
+      cont.innerHTML = "";
+      let total = 0;
+      for (const [iso, label] of [[heuteISO(), "Heute"], [isoPlus(1), "Morgen"]]) {
+        const grp = document.createElement("div"); grp.className = "tag";
+        const kopf = document.createElement("div"); kopf.className = "tagkopf"; kopf.textContent = label; grp.appendChild(kopf);
+        const s = schichtDaten && schichtDaten[iso];
+        if (s && SCHICHT_STIL[s.label]) {
+          const st = SCHICHT_STIL[s.label];
+          const chip = document.createElement("div"); chip.className = "schicht"; chip.style.borderLeftColor = st[1];
+          chip.innerHTML = '<span class="punkt" style="background:' + st[1] + '"></span><span>' + st[0] +
+            ' Merle: <b>' + st[2] + '</b>' + (SHIFT_ZEIT[s.label] ? " ab " + SHIFT_ZEIT[s.label] : "") + "</span>";
+          grp.appendChild(chip);
+        }
+        const evs = itemsFor(iso); total += evs.length;
+        const ul = document.createElement("ul"); ul.className = "events";
+        if (!evs.length) {
+          const li = document.createElement("li"); li.className = "empty";
+          li.textContent = s ? "keine Termine" : "nichts – frei 🌟"; ul.appendChild(li);
+        } else evs.forEach(t => ul.appendChild(buildEventLi(t)));
+        grp.appendChild(ul); cont.appendChild(grp);
+      }
+      const count = document.getElementById("count");
+      if (count) count.textContent = total ? "· " + total + (total === 1 ? " Termin" : " Termine") : "";
     }
     // Termin-Formular
     const evOverlay = document.getElementById("evOverlay");
@@ -291,6 +376,102 @@
       editId = null; evOverlay.classList.remove("show"); ladeTermine();
     };
 
+    // ===================== KALENDER-ANSICHT =====================
+    const calView = document.getElementById("calView");
+    let calOffen = false, calMode = "month", calAnchor = new Date();
+    const WD = ["Mo","Di","Mi","Do","Fr","Sa","So"];
+    const isoOf = (d) => d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate());
+    function openCal() { calOffen = true; calAnchor = new Date(); calView.classList.add("open"); renderKalender(); }
+    function closeCal() { calOffen = false; calView.classList.remove("open"); }
+    function shiftCal(dir) {
+      if (calMode === "month") calAnchor.setMonth(calAnchor.getMonth() + dir);
+      else calAnchor.setDate(calAnchor.getDate() + dir * 7);
+      calAnchor = new Date(calAnchor); renderKalender();
+    }
+    document.getElementById("calBtn").onclick = openCal;
+    document.getElementById("calBack").onclick = closeCal;
+    document.getElementById("calToday").onclick = () => { calAnchor = new Date(); renderKalender(); };
+    document.getElementById("calPrev").onclick = () => shiftCal(-1);
+    document.getElementById("calNext").onclick = () => shiftCal(1);
+    document.getElementById("calMode").onclick = () => {
+      calMode = calMode === "month" ? "week" : "month";
+      document.getElementById("calMode").textContent = calMode === "month" ? "Woche" : "Monat";
+      renderKalender();
+    };
+    function tagDeko(iso, cell) {
+      const s = schichtDaten && schichtDaten[iso];
+      if (s && SCHICHT_STIL[s.label]) { const st = SCHICHT_STIL[s.label];
+        const p = document.createElement("div"); p.className = "pill"; p.style.background = st[1];
+        p.textContent = st[0] + " " + st[2]; cell.appendChild(p); }
+      const mu = muellDaten && muellDaten[iso];
+      if (mu && mu.length) { const row = document.createElement("div"); row.className = "muell";
+        mu.forEach(tp => { const d = document.createElement("span"); d.className = "d";
+          d.style.background = MUELL_FARBE[tp] || "#888"; d.title = tp; row.appendChild(d); });
+        cell.appendChild(row); }
+    }
+    function renderKalender() {
+      const title = document.getElementById("calTitle"), grid = document.getElementById("calGrid");
+      const heute = heuteISO(); grid.innerHTML = "";
+      if (calMode === "month") {
+        title.textContent = calAnchor.toLocaleDateString("de-DE", { month: "long", year: "numeric" });
+        const wrap = document.createElement("div"); wrap.className = "calgridwrap";
+        const head = document.createElement("div"); head.className = "calhead";
+        WD.forEach(w => { const c = document.createElement("div"); c.textContent = w; head.appendChild(c); });
+        const body = document.createElement("div"); body.className = "calbody";
+        const first = new Date(calAnchor.getFullYear(), calAnchor.getMonth(), 1);
+        const start = new Date(first); start.setDate(first.getDate() - ((first.getDay()+6)%7));
+        for (let i = 0; i < 42; i++) {
+          const d = new Date(start); d.setDate(start.getDate() + i); const iso = isoOf(d);
+          const cell = document.createElement("div"); cell.className = "cell";
+          if (d.getMonth() !== calAnchor.getMonth()) cell.classList.add("off");
+          if (iso === heute) cell.classList.add("heute");
+          const n = document.createElement("div"); n.className = "tag-n"; n.textContent = d.getDate(); cell.appendChild(n);
+          tagDeko(iso, cell);
+          const evs = itemsFor(iso); const max = 3;
+          evs.slice(0, max).forEach(t => { const e = document.createElement("div"); e.className = "ev";
+            e.innerHTML = '<span class="d" style="background:' + (t.apple ? "#4aa8ff" : "#45c17a") + '"></span>';
+            e.appendChild(document.createTextNode((t.time ? t.time + " " : "") + t.title)); cell.appendChild(e); });
+          if (evs.length > max) { const m = document.createElement("div"); m.className = "more"; m.textContent = "+" + (evs.length - max) + " mehr"; cell.appendChild(m); }
+          body.appendChild(cell);
+        }
+        wrap.appendChild(head); wrap.appendChild(body); grid.appendChild(wrap);
+      } else {
+        const mon = new Date(calAnchor); mon.setDate(mon.getDate() - ((mon.getDay()+6)%7));
+        const end = new Date(mon); end.setDate(mon.getDate() + 6);
+        title.textContent = mon.toLocaleDateString("de-DE", { day:"numeric", month:"short" }) + " – " +
+          end.toLocaleDateString("de-DE", { day:"numeric", month:"short", year:"numeric" });
+        const wk = document.createElement("div"); wk.className = "calweek";
+        for (let i = 0; i < 7; i++) {
+          const d = new Date(mon); d.setDate(mon.getDate() + i); const iso = isoOf(d);
+          const col = document.createElement("div"); col.className = "wday"; if (iso === heute) col.classList.add("heute");
+          const h = document.createElement("div"); h.className = "wk"; h.innerHTML = WD[i] + " <b>" + d.getDate() + "</b>"; col.appendChild(h);
+          tagDeko(iso, col);
+          const evs = itemsFor(iso);
+          evs.forEach(t => { const e = document.createElement("div"); e.className = "we";
+            e.innerHTML = '<span class="t">' + (t.time || "•") + "</span>";
+            e.appendChild(document.createTextNode(t.title)); col.appendChild(e); });
+          wk.appendChild(col);
+        }
+        grid.appendChild(wk);
+      }
+      const leg = document.getElementById("calLegend");
+      leg.innerHTML =
+        '<span><span class="d" style="background:#45c17a"></span>eigener Termin</span>' +
+        '<span><span class="d" style="background:#4aa8ff"></span>Apple-Kalender</span>' +
+        '<span><span class="d" style="background:#f5a623"></span>Merle Schicht</span>' +
+        '<span><span class="d" style="background:#b5702f"></span>Müll</span>';
+    }
+    // Wischen: links -> Kalender auf, rechts -> zu
+    let tsx = 0, tsy = 0, tst = 0;
+    addEventListener("touchstart", e => { if (e.touches.length !== 1) return;
+      tsx = e.touches[0].clientX; tsy = e.touches[0].clientY; tst = Date.now(); }, { passive: true });
+    addEventListener("touchend", e => { const t = e.changedTouches[0]; if (!t) return;
+      const dx = t.clientX - tsx, dy = t.clientY - tsy;
+      if (Date.now() - tst > 800 || Math.abs(dx) < 70 || Math.abs(dy) > 60) return;
+      if (dx < 0 && !calOffen) openCal();
+      else if (dx > 0 && calOffen) closeCal();
+    }, { passive: true });
+
     // ===================== MERLES SCHICHT =====================
     let schichtDaten = null;
     const SCHICHT_STIL = {
@@ -305,23 +486,7 @@
       try { const r = await fetch("merle-schichten.json"); if (r.ok) schichtDaten = await r.json(); } catch (e) {}
       zeigeSchicht();
     }
-    function zeigeSchicht() {
-      const el = document.getElementById("schicht"); if (!el) return;
-      if (!schichtDaten) { el.style.display = "none"; return; }
-      const heute = heuteISO();
-      let eintrag = schichtDaten[heute], prefix = "Merle heute";
-      if (!eintrag) {
-        const keys = Object.keys(schichtDaten).filter(k => k >= heute).sort();
-        if (keys.length) { eintrag = schichtDaten[keys[0]];
-          const d = new Date(keys[0]); prefix = "Merle ab " + d.toLocaleDateString("de-DE", { day: "numeric", month: "short" }); }
-      }
-      if (!eintrag) { el.style.display = "none"; return; }
-      const s = SCHICHT_STIL[eintrag.label] || ["•", "#4aa8ff", eintrag.label];
-      const zeit = { "Früh": "06:00", "Spät": "13:00", "Nacht": "22:00", "Tag": "06:30" }[eintrag.label];
-      el.style.display = "flex"; el.style.borderLeftColor = s[1];
-      el.innerHTML = '<span class="punkt" style="background:' + s[1] + '"></span>' +
-        "<span>" + s[0] + " " + prefix + ": <b>" + s[2] + "</b>" + (zeit ? " ab " + zeit : "") + "</span>";
-    }
+    function zeigeSchicht() { renderPanel(); }
 
     // ===================== MÜLLKALENDER =====================
     let muellDaten = null;
@@ -345,7 +510,7 @@
       const k = keys[0], d = new Date(k);
       const m = new Date(); m.setDate(m.getDate() + 1);
       const morgenISO = m.getFullYear() + "-" + pad(m.getMonth() + 1) + "-" + pad(m.getDate());
-      const label = k === morgenISO ? "Morgen" : d.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short" });
+      const label = k === morgenISO ? "Morgen rausstellen" : d.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short" });
       el.style.display = "flex"; el.style.borderLeftColor = MUELL_FARBE[muellDaten[k][0]] || "#888";
       el.innerHTML = "<span>🗑️ <b>" + label + ":</b> " + dots(muellDaten[k]) + "</span>";
     }

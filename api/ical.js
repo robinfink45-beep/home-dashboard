@@ -208,8 +208,8 @@ export default async function handler(req, res) {
 
   const nowB = berlinComps(new Date());
   const nowDay = dayNumOf(ci(nowB.y, nowB.m, nowB.d));
-  const winStart = (() => { const c = compsFromDayNum(nowDay - 2); return ci(c.y, c.m, c.d); })();
-  const winEnd = (() => { const c = compsFromDayNum(nowDay + 60); return ci(c.y, c.m, c.d); })();
+  const winStart = (() => { const c = compsFromDayNum(nowDay - 45); return ci(c.y, c.m, c.d); })();
+  const winEnd = (() => { const c = compsFromDayNum(nowDay + 220); return ci(c.y, c.m, c.d); })();
 
   const out = [];
   try {
