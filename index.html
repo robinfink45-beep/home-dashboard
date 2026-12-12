@@ -163,6 +163,17 @@
       </div>
       <label>Größe: <span id="sizeVal">mittel</span></label>
       <input id="f_size" type="range" min="0.6" max="1.8" step="0.1" value="1" />
+      <label>Charakter</label>
+      <select id="f_char">
+        <option value="verspielt">verspielt</option>
+        <option value="ruhig">ruhig</option>
+        <option value="frech">frech</option>
+        <option value="neugierig">neugierig</option>
+        <option value="faul">faul</option>
+        <option value="mutig">mutig</option>
+        <option value="schüchtern">schüchtern</option>
+        <option value="verfressen">verfressen</option>
+      </select>
       <label>Wer hat ihn gemacht?</label>
       <select id="f_by"><option>Robin</option><option>Merle</option></select>
       <div class="actions">
@@ -291,9 +302,9 @@
         fische = daten.map(d => {
           const h = Math.min(1, (Number(d.seit_fuetterung)||0)/(8*3600)); const v = alt[d.id];
           if (v) { v.hunger=h; v.name=d.name; v.color=d.color; v.shape=d.shape; v.size=Number(d.size);
-            v.von=d.created_by; v.erstellt=d.created_at; return v; }
+            v.von=d.created_by; v.erstellt=d.created_at; v.charakter=d.charakter; return v; }
           return { id:d.id, name:d.name, color:d.color, shape:d.shape, size:Number(d.size)||1,
-            von:d.created_by, erstellt:d.created_at,
+            von:d.created_by, erstellt:d.created_at, charakter:d.charakter,
             x:Math.random()*W, y:80+Math.random()*(SAND()-140), vx:(Math.random()<.5?-1:1)*(.6+Math.random()),
             dir:1, hunger:h, wob:Math.random()*6.28, state:null, mouth:0 };
         });
@@ -315,6 +326,17 @@
       else if (f.shape==="breit"){bw=s*0.85;bh=s*1.0;}
       else if (f.shape==="pfeil"){bw=s*1.35;bh=s*0.38;}
       c.beginPath(); c.ellipse(0,0,bw,bh,0,0,6.2832); c.fill();
+      // angedeutete Schuppen (auf den Koerper geclippt)
+      c.save(); c.beginPath(); c.ellipse(0,0,bw,bh,0,0,6.2832); c.clip();
+      c.strokeStyle = "rgba(0,0,0,.12)"; c.lineWidth = Math.max(1, s*0.03);
+      for (let gx=-bw+s*0.1; gx<bw; gx+=s*0.3)
+        for (let gy=-bh; gy<bh; gy+=s*0.24) {
+          c.beginPath(); c.arc(gx + (Math.round(gy/(s*0.24))%2)*s*0.15, gy, s*0.17, Math.PI*0.2, Math.PI*0.8); c.stroke();
+        }
+      // leichter Glanz oben
+      c.fillStyle = "rgba(255,255,255,.12)"; c.beginPath(); c.ellipse(-s*0.1,-bh*0.5,bw*0.6,bh*0.3,0,0,6.2832); c.fill();
+      c.restore();
+      c.fillStyle = f.color;
       c.beginPath(); c.moveTo(-s*0.1,-bh); c.quadraticCurveTo(s*0.1,-bh-s*0.5,s*0.4,-bh*0.6); c.closePath(); c.fill();
       c.fillStyle="#fff"; c.beginPath(); c.arc(bw*0.55,-bh*0.2,s*0.14,0,6.2832); c.fill();
       c.fillStyle="#06283d"; c.beginPath(); c.arc(bw*0.58,-bh*0.2,s*0.07,0,6.2832); c.fill();
@@ -418,16 +440,29 @@
         f.buddy = b; f.state = "folgen"; f.timer = now + 3000 + Math.random() * 3000;
       }
     }
+    const CHAR = {
+      "verspielt":  { speed: 1.3,  action: 0.008 },
+      "ruhig":      { speed: 0.7,  action: 0.003 },
+      "frech":      { speed: 1.2,  action: 0.006 },
+      "neugierig":  { speed: 1.0,  action: 0.009 },
+      "faul":       { speed: 0.55, action: 0.0015 },
+      "mutig":      { speed: 1.1,  action: 0.005 },
+      "schüchtern": { speed: 0.95, action: 0.004 },
+      "verfressen": { speed: 1.1,  action: 0.005, food: 1.6 },
+    };
+    const charOf = (f) => CHAR[f.charakter] || { speed: 1, action: 0.004 };
+
     function updateFisch(f, now) {
       f.wob += 0.15; f.hunger = Math.min(1, (f.hunger || 0) + 0.000002);
       f.mouth = Math.max(0, (f.mouth || 0) - 0.05); // Maul schliesst langsam
-      const tempo = 1 + (f.hunger || 0) * 0.8;
+      const c = charOf(f);
+      const tempo = (1 + (f.hunger || 0) * 0.8) * c.speed;
 
       // Futter hat Vorrang (ausser der Fisch ist gerade im Versteck)
       if (!f.hidden && f.state !== "drin" && futter.length) {
         let ziel = null, best = 1e9;
         for (const fo of futter) { const d = Math.hypot(fo.x - f.x, fo.y - f.y); if (d < best) { best = d; ziel = fo; } }
-        if (ziel && best < 420) {
+        if (ziel && best < 420 * (c.food || 1)) {
           freigeben(f);
           if (best < 90) f.mouth = 1;  // Maul auf kurz vorm Futter
           zielAn(f, ziel.x, ziel.y, 1.7 * tempo);
@@ -462,7 +497,7 @@
           if (f.x < 40 || f.x > W - 40) f.vx *= -1;
           if (f.y < 60) f.y = 60; if (f.y > SAND() - 30) f.y = SAND() - 30;
           if (Math.random() < 0.01) neuerKurs(f);
-          if (Math.random() < 0.004) waehleAktion(f, now);
+          if (Math.random() < c.action) waehleAktion(f, now);
       }
       if (f.state !== "drin" && !f.hidden) zeichneFischAuf(ctx, f, 1);
     }
@@ -538,7 +573,7 @@
       if (f.erstellt) { const tage = Math.floor((Date.now() - new Date(f.erstellt)) / 86400000);
         alter = tage <= 0 ? "heute geschlüpft" : tage === 1 ? "1 Tag" : tage + " Tage"; }
       const chars = ["verspielt","ruhig","frech","neugierig","faul","mutig","schüchtern","verfressen"];
-      const charakter = chars[(f.id || 0) % chars.length];
+      const charakter = f.charakter || chars[(f.id || 0) % chars.length];
       let liebling = "—"; const andere = fische.filter(x => x.id !== f.id);
       if (andere.length) liebling = andere[((f.id||0)*7 + 3) % andere.length].name || "ein Fisch";
       const z = (k, v) => '<div class="zeile"><span class="k">' + k + '</span><span>' + v + '</span></div>';
@@ -576,7 +611,8 @@
     document.getElementById("f_cancel").onclick = () => fiOverlay.classList.remove("show");
     document.getElementById("f_save").onclick = async () => {
       const body = { name:document.getElementById("f_name").value.trim()||"Fisch", color:document.getElementById("f_color").value,
-        shape:document.getElementById("f_shape").value, size:parseFloat(document.getElementById("f_size").value), by:document.getElementById("f_by").value };
+        shape:document.getElementById("f_shape").value, size:parseFloat(document.getElementById("f_size").value),
+        charakter:document.getElementById("f_char").value, by:document.getElementById("f_by").value };
       await fetch("/api/fish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).catch(()=>{});
       fiOverlay.classList.remove("show"); ladeFische();
     };

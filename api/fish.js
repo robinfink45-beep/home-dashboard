@@ -22,9 +22,12 @@ async function ensureTable() {
       shape      TEXT NOT NULL DEFAULT 'klassisch',
       size       REAL NOT NULL DEFAULT 1,
       created_by TEXT,
+      charakter  TEXT,
       last_fed   TIMESTAMPTZ DEFAULT now(),
       created_at TIMESTAMPTZ DEFAULT now()
     )`;
+  // Fuer bereits bestehende Tabellen die Spalte ergaenzen
+  await sql`ALTER TABLE fish ADD COLUMN IF NOT EXISTS charakter TEXT`;
 }
 
 export default async function handler(req, res) {
@@ -34,7 +37,7 @@ export default async function handler(req, res) {
 
     if (req.method === "GET") {
       const rows = await sql`
-        SELECT id, name, color, shape, size, created_by, created_at,
+        SELECT id, name, color, shape, size, created_by, charakter, created_at,
                EXTRACT(EPOCH FROM (now() - last_fed)) AS seit_fuetterung
         FROM fish ORDER BY id`;
       return res.status(200).json(rows);
@@ -48,8 +51,8 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true });
       }
       const rows = await sql`
-        INSERT INTO fish (name, color, shape, size, created_by)
-        VALUES (${b.name || null}, ${b.color || "#ffaa33"}, ${b.shape || "klassisch"}, ${b.size || 1}, ${b.by || null})
+        INSERT INTO fish (name, color, shape, size, created_by, charakter)
+        VALUES (${b.name || null}, ${b.color || "#ffaa33"}, ${b.shape || "klassisch"}, ${b.size || 1}, ${b.by || null}, ${b.charakter || null})
         RETURNING *`;
       return res.status(201).json(rows[0]);
     }
