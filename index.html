@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Zuhause</title>
+  <!-- PWA: Vollbild-App zum "Zum Startbildschirm hinzufügen" -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0d1117" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <style>
     /* ---- Grundlayout ---- */
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -135,10 +142,29 @@
       }
     }
 
+    // ---- Bildschirm wach halten (solange die App sichtbar ist) ----
+    let wakeLock = null;
+    async function bildschirmWach() {
+      try {
+        if ("wakeLock" in navigator) {
+          wakeLock = await navigator.wakeLock.request("screen");
+        }
+      } catch (e) { /* vom Browser abgelehnt – egal, dann greift die Geräte-Einstellung */ }
+    }
+    // Nach dem Entsperren/Zurückkommen erneut anfordern
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") bildschirmWach();
+    });
+
+    // ---- Seite automatisch alle 5 Minuten neu laden ----
+    // (ab Etappe 2 laden wir hier nur noch die Termine neu, ohne Flackern)
+    setInterval(() => location.reload(), 5 * 60 * 1000);
+
     // ---- Start ----
     tick();
     setInterval(tick, 1000);
     zeigeTermine(BEISPIEL_TERMINE);
+    bildschirmWach();
   </script>
 </body>
 </html>
