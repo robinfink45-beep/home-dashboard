@@ -35,39 +35,43 @@
     .date { font-size: 2.3vw; color: #cfe8ff; margin-top: 8px; text-transform: capitalize; }
 
     /* Termine-Panel rechts (Glas) */
-    .today { position: absolute; top: 24px; right: 24px; width: 34%;
-      max-height: calc(100vh - 48px);
-      background: rgba(6,28,44,.42); border: 1px solid rgba(255,255,255,.14); border-radius: 22px;
+    .today { position: absolute; top: 20px; right: 20px; width: 27%; min-width: 260px;
+      max-height: calc(100vh - 40px);
+      background: rgba(6,28,44,.44); border: 1px solid rgba(255,255,255,.14); border-radius: 18px;
       backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-      padding: 24px 26px; display: flex; flex-direction: column; pointer-events: auto;
+      padding: 14px 16px; display: flex; flex-direction: column; pointer-events: auto;
       box-shadow: 0 10px 40px rgba(0,0,0,.3); }
-    .today h2 { font-size: 2vw; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
-    .today h2 .count { font-size: 1.1vw; color: var(--muted); font-weight: 400; margin-right: auto; }
-    .mini { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18);
-      background: rgba(74,168,255,.2); color: var(--text); font-size: 24px; line-height: 1; cursor: pointer; }
+    .today h2 { font-size: 1.5vw; margin-bottom: 9px; display: flex; align-items: center; gap: 8px; }
+    .today h2 .count { font-size: .95vw; color: var(--muted); font-weight: 400; margin-right: auto; }
+    .mini { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18);
+      background: rgba(74,168,255,.2); color: var(--text); font-size: 19px; line-height: 1; cursor: pointer; flex: none; }
     .mini:active { transform: scale(.94); }
-    .events { list-style: none; overflow-y: auto; max-height: calc(100vh - 170px); }
-    .event { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,.1); }
+    .events { list-style: none; }
+    .event { display: flex; align-items: center; gap: 11px; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.09); }
     .event:last-child { border-bottom: none; }
-    .event .time { font-size: 1.8vw; font-weight: 600; min-width: 4.3em; color: var(--accent); }
-    .event .time.allday { color: var(--muted); font-size: 1.2vw; }
-    .event .body { flex: 1; }
-    .event .title { font-size: 1.6vw; }
-    .event .who { font-size: 1vw; color: var(--muted); margin-top: 2px; }
-    .event .del { color: var(--muted); font-size: 1.5vw; padding: 0 6px; cursor: pointer; opacity: .5; }
-    .event .src { font-size: 1.2vw; padding: 0 6px; opacity: .85; }
-    .empty { color: var(--muted); font-size: 1.4vw; margin-top: 16px; }
-    .schicht { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 11px 14px;
+    .event .time { font-size: 1.25vw; font-weight: 600; min-width: 3.5em; color: var(--accent); }
+    .event .time.allday { color: var(--muted); font-size: .95vw; }
+    .event .body { flex: 1; min-width: 0; }
+    .event .title { font-size: 1.15vw; }
+    .event .who { font-size: .85vw; color: var(--muted); margin-top: 1px; }
+    .event .del { color: var(--muted); font-size: 1.3vw; padding: 0 5px; cursor: pointer; opacity: .5; }
+    .event .src { font-size: 1vw; padding: 0 5px; opacity: .85; }
+    .empty { color: var(--muted); font-size: 1vw; margin: 4px 0 2px; }
+    .schicht { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 7px 11px;
       background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); border-left-width: 4px;
-      border-radius: 12px; font-size: 1.25vw; }
+      border-radius: 11px; font-size: 1.05vw; }
     .schicht .punkt { width: 11px; height: 11px; border-radius: 50%; flex: none; }
     .schicht b { font-weight: 600; }
     @media (max-width: 640px) { .schicht { font-size: 4vw; } }
 
     /* Tag-Gruppen (Heute / Morgen) */
-    .tag { margin-bottom: 10px; }
-    .tagkopf { font-size: 1.25vw; font-weight: 700; color: #cfe8ff; margin: 6px 0 8px; opacity: .9; }
-    @media (max-width: 640px) { .tagkopf { font-size: 4.5vw; } }
+    .tag { margin-bottom: 6px; }
+    .tagkopf { font-size: 1.02vw; font-weight: 700; color: #cfe8ff; margin: 3px 0 5px; opacity: .85; text-transform: uppercase; letter-spacing: .5px; }
+    @media (max-width: 640px) { .tagkopf { font-size: 4vw; } }
+
+    /* leichtes Anstupsen durch Fische */
+    @keyframes nudge { 0%{transform:translate(0,0) rotate(0)} 30%{transform:translate(-5px,1px) rotate(-.5deg)} 65%{transform:translate(4px,-1px) rotate(.4deg)} 100%{transform:translate(0,0) rotate(0)} }
+    .nudge { animation: nudge .55s ease; }
 
     /* Kalender-Ansicht (nach links wischen) */
     #calView { position: fixed; inset: 0; z-index: 14; background: #06283d; color: var(--text);
@@ -532,30 +536,32 @@
       return 0;
     }
 
-    // Krabbe am Boden
-    let krabbe = { x: 0, dir: 1, v: 0.6, beiner: 0, pause: 0 };
-    function updateKrabbe() {
+    // Krabben am Boden
+    function macheKrabbe(x, v, scl, col) { return { x, dir: 1, v, beiner: Math.random()*6, pause: 0, scl, col }; }
+    let krabben = [ macheKrabbe(W*0.12, 0.6, 1, "#d14836"), macheKrabbe(W*0.72, 0.95, 0.6, "#e8864f") ];
+    function updateKrabbe(k) {
       const b = SAND();
-      krabbe.beiner += 0.2;
-      if (krabbe.pause > 0) krabbe.pause--;
+      k.beiner += 0.2;
+      if (k.pause > 0) k.pause--;
       else {
-        krabbe.x += krabbe.v * krabbe.dir;
-        if (krabbe.x < 40) krabbe.dir = 1;
-        if (krabbe.x > W - 40) krabbe.dir = -1;
-        if (Math.random() < 0.004) krabbe.pause = 60 + Math.random() * 120;
-        if (Math.random() < 0.002) krabbe.dir *= -1;
+        k.x += k.v * k.dir;
+        if (k.x < 40) k.dir = 1;
+        if (k.x > W - 40) k.dir = -1;
+        if (Math.random() < 0.004) k.pause = 60 + Math.random() * 120;
+        if (Math.random() < 0.002) k.dir *= -1;
       }
-      const x = Math.max(40, Math.min(W - 40, krabbe.x)), y = b - 8;
-      ctx.save(); ctx.translate(x, y); ctx.lineCap = "round";
-      ctx.strokeStyle = "#b5402f"; ctx.lineWidth = 3;
-      for (let i = -1; i <= 1; i++) { const off = Math.sin(krabbe.beiner + i) * 3;
+      const x = Math.max(40, Math.min(W - 40, k.x)), y = b - 8*k.scl;
+      const bein = shade(k.col,-0.18);
+      ctx.save(); ctx.translate(x, y); ctx.scale(k.dir, 1); ctx.scale(k.scl, k.scl); ctx.lineCap = "round";
+      ctx.strokeStyle = bein; ctx.lineWidth = 3;
+      for (let i = -1; i <= 1; i++) { const off = Math.sin(k.beiner + i) * 3;
         ctx.beginPath(); ctx.moveTo(i*6,-2); ctx.lineTo(i*6-12, 6+off); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(i*6,-2); ctx.lineTo(i*6+12, 6-off); ctx.stroke(); }
       ctx.beginPath(); ctx.moveTo(-10,-2); ctx.lineTo(-20,-9); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(10,-2); ctx.lineTo(20,-9); ctx.stroke();
-      ctx.fillStyle = "#c0392b"; ctx.beginPath(); ctx.arc(-22,-10,5,0,6.2832); ctx.fill(); ctx.beginPath(); ctx.arc(22,-10,5,0,6.2832); ctx.fill();
-      ctx.fillStyle = "#d14836"; ctx.beginPath(); ctx.ellipse(0,-4,14,10,0,0,6.2832); ctx.fill();
-      ctx.strokeStyle = "#d14836"; ctx.lineWidth = 2;
+      ctx.fillStyle = bein; ctx.beginPath(); ctx.arc(-22,-10,5,0,6.2832); ctx.fill(); ctx.beginPath(); ctx.arc(22,-10,5,0,6.2832); ctx.fill();
+      ctx.fillStyle = k.col; ctx.beginPath(); ctx.ellipse(0,-4,14,10,0,0,6.2832); ctx.fill();
+      ctx.strokeStyle = k.col; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(-5,-12); ctx.lineTo(-5,-18); ctx.stroke(); ctx.beginPath(); ctx.moveTo(5,-12); ctx.lineTo(5,-18); ctx.stroke();
       ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(-5,-19,2.5,0,6.2832); ctx.fill(); ctx.beginPath(); ctx.arc(5,-19,2.5,0,6.2832); ctx.fill();
       ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(-5,-19,1.2,0,6.2832); ctx.fill(); ctx.beginPath(); ctx.arc(5,-19,1.2,0,6.2832); ctx.fill();
@@ -607,6 +613,39 @@
         vx:(Math.random()-0.5)*0.12, vy:0.08+Math.random()*0.28, a:0.12+Math.random()*0.4 }); }
     bauePartikel(); addEventListener("resize", bauePartikel);
 
+    // Hintergrundfische (ferne, dunkle Silhouetten für Tiefe)
+    let fernFische = [];
+    function baueFern(){ fernFische=[]; const n=Math.max(4, Math.floor(W/260));
+      for(let i=0;i<n;i++) fernFische.push({ x:Math.random()*W, y:60+Math.random()*(H*0.55),
+        v:0.2+Math.random()*0.4, dir:Math.random()<.5?-1:1, s:8+Math.random()*10, wob:Math.random()*6.28 }); }
+    baueFern(); addEventListener("resize", baueFern);
+
+    // Quallen (treibend, pulsierend)
+    let quallen = [];
+    const QUALL_FARBE = ["#ff9ecf", "#b6a3ff", "#9fe0ff"];
+    function baueQuallen(){ quallen=[]; const n=Math.max(1, Math.floor(W/820));
+      for(let i=0;i<n;i++) quallen.push({ x:Math.random()*W, y:H*0.28+Math.random()*H*0.3,
+        vx:(Math.random()-0.5)*0.25, ph:Math.random()*6.28, size:18+Math.random()*16,
+        farbe:QUALL_FARBE[i%QUALL_FARBE.length] }); }
+    baueQuallen(); addEventListener("resize", baueQuallen);
+    function zeichneQualle(q){
+      const pulse = 0.5+0.5*Math.sin(q.ph), s=q.size, w=s*(1+0.12*pulse), h=s*(0.82-0.12*pulse);
+      ctx.save(); ctx.translate(q.x, q.y); ctx.globalAlpha = 0.5*(1-0.35*nachtF);
+      const g=ctx.createRadialGradient(0,-h*0.3,2,0,0,w); g.addColorStop(0,shade(q.farbe,0.35)); g.addColorStop(1,q.farbe);
+      ctx.fillStyle=g; ctx.beginPath(); ctx.ellipse(0,0,w,h,0,Math.PI,2*Math.PI); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle=q.farbe; ctx.lineWidth=2; ctx.lineCap="round"; ctx.globalAlpha=0.4*(1-0.35*nachtF);
+      for(let i=-2;i<=2;i++){ const tx=i*w*0.28;
+        ctx.beginPath(); ctx.moveTo(tx, 0);
+        ctx.quadraticCurveTo(tx+Math.sin(q.ph+i)*6, s*0.9, tx+Math.sin(q.ph+i)*11, s*1.7); ctx.stroke(); }
+      ctx.restore();
+    }
+
+    // Fisch stupst ein Widget leicht an
+    let stupsSperre = 0;
+    function stupse(sel){ const el=document.querySelector(sel); if(!el) return;
+      const now=performance.now(); if(now<stupsSperre) return; stupsSperre=now+1200;
+      el.classList.remove("nudge"); void el.offsetWidth; el.classList.add("nudge"); }
+
     async function ladeFische() {
       try {
         const res = await fetch("/api/fish"); if (!res.ok) return;
@@ -625,6 +664,14 @@
     }
     ladeFische(); setInterval(ladeFische, 30000);
 
+    function koerperPfad(c, bw, bh) {
+      c.beginPath();
+      c.moveTo(bw, 0);                                                      // Schnauze
+      c.bezierCurveTo(bw*0.55, -bh*1.15, -bw*0.25, -bh, -bw*0.72, -bh*0.16); // Rücken -> Schwanzansatz
+      c.lineTo(-bw*0.72, bh*0.16);
+      c.bezierCurveTo(-bw*0.25, bh, bw*0.55, bh*1.15, bw, 0);               // Bauch zurück zur Schnauze
+      c.closePath();
+    }
     function zeichneFischAuf(c, f, scl) {
       const s = 26*f.size*scl, satt = 1-(f.hunger||0), alpha = 0.6+0.4*satt;
       c.save(); c.translate(f.x, f.y); c.scale(f.dir, 1); c.globalAlpha = alpha;
@@ -648,9 +695,9 @@
       // Körper mit Verlauf (dunkler Rücken, heller Bauch)
       const grad = c.createLinearGradient(0,-bh,0,bh);
       grad.addColorStop(0,dunkel); grad.addColorStop(0.52,f.color); grad.addColorStop(1,hell);
-      c.fillStyle = grad; c.beginPath(); c.ellipse(0,0,bw,bh,0,0,6.2832); c.fill();
+      c.fillStyle = grad; koerperPfad(c,bw,bh); c.fill();
       // Schuppen + Glanz (auf den Körper geclippt)
-      c.save(); c.beginPath(); c.ellipse(0,0,bw,bh,0,0,6.2832); c.clip();
+      c.save(); koerperPfad(c,bw,bh); c.clip();
       c.strokeStyle = "rgba(0,0,0,.1)"; c.lineWidth = Math.max(1, s*0.03);
       for (let gx=-bw+s*0.1; gx<bw; gx+=s*0.3)
         for (let gy=-bh; gy<bh; gy+=s*0.24)
@@ -817,12 +864,14 @@
 
       switch (f.state) {
         case "uhr":
-          if (zielAn(f, W * 0.17, H * 0.24, 1.8) < 45) { f.state = "halt_uhr"; f.timer = now + 3500; } break;
+          if (zielAn(f, W * 0.17, H * 0.26, 1.8) < 45) { f.state = "halt_uhr"; f.timer = now + 3500; stupse(".clockwrap"); } break;
         case "halt_uhr": f.dir = -1; f.y += Math.sin(f.wob) * 0.4;
+          if (Math.random() < 0.02) stupse(".clockwrap");
           if (now > f.timer) { f.state = null; gaffUhr = false; neuerKurs(f); } break;
         case "kalender":
-          if (zielAn(f, W * 0.60, H * 0.30, 1.8) < 45) { f.state = "halt_kal"; f.timer = now + 3500; } break;
+          if (zielAn(f, W * 0.78, H * 0.18, 1.8) < 48) { f.state = "halt_kal"; f.timer = now + 3500; stupse(".today"); } break;
         case "halt_kal": f.dir = 1; f.y += Math.sin(f.wob) * 0.4;
+          if (Math.random() < 0.02) stupse(".today");
           if (now > f.timer) { f.state = null; gaffKal = false; neuerKurs(f); } break;
         case "zuVersteck": {
           const s = f.ziel; if (!s) { f.state = null; break; }
@@ -836,13 +885,30 @@
           const b = f.buddy;
           if (!b || now > f.timer) { f.state = null; f.buddy = null; neuerKurs(f); break; }
           zielAn(f, b.x - 26 * b.dir, b.y, 1.3 * tempo); break; }
-        default:
-          f.x += f.vx * tempo; f.y += Math.sin(f.wob) * 0.6; f.dir = f.vx >= 0 ? 1 : -1;
+        default: {
+          // Schwarm: kleine Fische ziehen locker zusammen (Zusammenhalt, Ausrichtung, Abstand)
+          let ySteer = 0;
+          if (f.size < 0.98) {
+            let cx=0, cy=0, avx=0, nn=0, sx=0, sy=0;
+            for (const o of fische) {
+              if (o===f || o.hidden || o.size>=0.98 || (o.state && o.state!=="folgen")) continue;
+              const dx=o.x-f.x, dy=o.y-f.y, d=Math.hypot(dx,dy);
+              if (d<150){ cx+=o.x; cy+=o.y; avx+=o.vx; nn++; if (d<46 && d>0){ sx-=dx/d; sy-=dy/d; } }
+            }
+            if (nn){ cx/=nn; cy/=nn; avx/=nn;
+              f.vx += ((cx-f.x>0?1:-1)*0.015 + avx*0.03 + sx*0.06);
+              f.vx = Math.max(-2.4, Math.min(2.4, f.vx));
+              ySteer = (cy-f.y)*0.02 + sy*0.5;
+            }
+          }
+          f.x += f.vx * tempo; f.y += Math.sin(f.wob) * 0.6 + ySteer; f.dir = f.vx >= 0 ? 1 : -1;
           if (f.x < 40 || f.x > W - 40) f.vx *= -1;
           if (f.y < 60) f.y = 60; if (f.y > SAND() - 30) f.y = SAND() - 30;
           if (Math.random() < 0.01) neuerKurs(f);
           if (Math.random() < 0.0035 * c.speed * (1 - 0.7 * nachtF)) f.burst = now + 450 + Math.random() * 550;
           if (Math.random() < c.action * (1 - 0.6 * nachtF)) waehleAktion(f, now);
+          break;
+        }
       }
       if (f.state !== "drin" && !f.hidden) zeichneFischAuf(ctx, f, 1);
     }
@@ -866,6 +932,16 @@
         ctx.fillStyle=lg; ctx.beginPath();
         ctx.moveTo(base,0); ctx.lineTo(base+br,0); ctx.lineTo(base+br+180,H); ctx.lineTo(base+160,H); ctx.closePath(); ctx.fill();
       }
+      ctx.restore();
+      // Hintergrundfische (ferne Silhouetten)
+      ctx.save(); ctx.fillStyle="#0c3a55";
+      for (const ff of fernFische){ ff.x+=ff.v*ff.dir; ff.wob+=0.1;
+        if (ff.x<-30) ff.x=W+30; else if (ff.x>W+30) ff.x=-30;
+        ctx.globalAlpha=0.22*(1-0.4*nachtF);
+        ctx.save(); ctx.translate(ff.x, ff.y+Math.sin(ff.wob)*3); ctx.scale(ff.dir,1);
+        ctx.beginPath(); ctx.ellipse(0,0,ff.s,ff.s*0.5,0,0,6.2832); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-ff.s*0.8,0); ctx.lineTo(-ff.s*1.5,-ff.s*0.45); ctx.lineTo(-ff.s*1.5,ff.s*0.45); ctx.closePath(); ctx.fill();
+        ctx.restore(); }
       ctx.restore();
       // Sand
       ctx.fillStyle="#e2ca93"; ctx.beginPath(); ctx.moveTo(0,H); ctx.lineTo(0,SAND());
@@ -895,8 +971,8 @@
           ctx.beginPath(); ctx.moveTo(p.x,SAND());
           ctx.quadraticCurveTo(p.x+sway*0.5,SAND()-p.h*0.5,p.x+sway,SAND()-p.h); ctx.stroke(); }
       }
-      // Krabbe am Boden
-      updateKrabbe();
+      // Krabben am Boden
+      for (const k of krabben) updateKrabbe(k);
       // Schwebeteilchen
       for (const pt of partikel){ pt.x+=pt.vx; pt.y+=pt.vy;
         if (pt.y>H+6){ pt.y=-6; pt.x=Math.random()*W; } if (pt.x<-6) pt.x=W+6; else if (pt.x>W+6) pt.x=-6; }
@@ -906,6 +982,9 @@
       // Futter
       for (const fo of futter) fo.y += fo.vy; futter = futter.filter(fo => fo.y < SAND());
       ctx.fillStyle="#c98a3a"; for (const fo of futter){ ctx.beginPath(); ctx.arc(fo.x,fo.y,4,0,6.2832); ctx.fill(); }
+      // Quallen (treibend)
+      for (const q of quallen){ q.ph+=0.03; q.x+=q.vx; q.y+=Math.sin(q.ph)*0.3;
+        if (q.x<-50) q.x=W+50; else if (q.x>W+50) q.x=-50; zeichneQualle(q); }
       // weiche Schatten der Fische auf dem Sand
       ctx.save(); ctx.fillStyle="#02121d";
       for (const f of fische){ if (f.hidden || f.state==="drin") continue; const sz=26*f.size;
