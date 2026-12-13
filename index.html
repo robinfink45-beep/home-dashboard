@@ -593,7 +593,9 @@
       const seesterne = Math.max(1, Math.floor(W / 620));
       for (let i = 0; i < seesterne; i++) deko.push({ typ: "seestern", x: 60 + Math.random() * (W - 120), farbe: ["#ff8c42","#e76f51","#f4a261"][i % 3], rot: Math.random()*6.28 });
       deko.push({ typ: "stein", x: Math.round(W*0.28), s: 16 }); // Sprudler-Stein
-      const korallen = Math.max(3, Math.floor(W / 360));
+      const anemonen = Math.max(2, Math.floor(W / 520));
+      for (let i = 0; i < anemonen; i++) deko.push({ typ: "anemone", x: 50 + Math.random() * (W - 100), farbe: ["#ff6fae","#9b7bff","#38d6c0","#ffb14e"][i % 4], phase: Math.random()*6.28 });
+      const korallen = Math.max(5, Math.floor(W / 220));
       for (let i = 0; i < korallen; i++) deko.push({ typ: "koralle", x: 50 + Math.random() * (W - 100),
         h: 50 + Math.random() * 50, farbe: ["#ff7e6b", "#ff9eb5", "#ffb347", "#d98cff"][i % 4], phase: Math.random() * 6.28 });
     }
@@ -666,6 +668,70 @@
     // einfacher Hash für Fisch-Muster
     function hashNum(str){ let h=0; str=String(str||""); for(let i=0;i<str.length;i++){ h=(h*31+str.charCodeAt(i))|0; } return Math.abs(h); }
 
+    // ---- Tageszeiten-Stimmung ----
+    function hx(h){ h=h.replace('#',''); return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]; }
+    function mix(a,b,t){ return [Math.round(a[0]+(b[0]-a[0])*t),Math.round(a[1]+(b[1]-a[1])*t),Math.round(a[2]+(b[2]-a[2])*t)]; }
+    function rgb(a){ return "rgb("+a[0]+","+a[1]+","+a[2]+")"; }
+    function rgba(a,al){ return "rgba("+a[0]+","+a[1]+","+a[2]+","+al+")"; }
+    const PHASEN = [
+      { h:0,  top:"#0a3450", bot:"#041d2b", licht:"#9fd0ff" },
+      { h:6,  top:"#e7a06a", bot:"#0a3a52", licht:"#ffe0b0" }, // Morgenröte
+      { h:9,  top:"#1793c4", bot:"#063048", licht:"#dff3ff" },
+      { h:14, top:"#139fd6", bot:"#073550", licht:"#eaffff" }, // heller Mittag
+      { h:18, top:"#1b7fae", bot:"#0a3550", licht:"#dfeeff" },
+      { h:20, top:"#d8743f", bot:"#0a2f49", licht:"#ffc27a" }, // Sonnenuntergang
+      { h:22, top:"#0c3a56", bot:"#041f2e", licht:"#9fd0ff" },
+      { h:24, top:"#0a3450", bot:"#041d2b", licht:"#9fd0ff" },
+    ].map(p => ({ h:p.h, top:hx(p.top), bot:hx(p.bot), licht:hx(p.licht) }));
+    function wasserFarben(){
+      const h = new Date().getHours() + new Date().getMinutes()/60;
+      let a = PHASEN[0], b = PHASEN[PHASEN.length-1];
+      for (let i=0;i<PHASEN.length-1;i++){ if (h>=PHASEN[i].h && h<=PHASEN[i+1].h){ a=PHASEN[i]; b=PHASEN[i+1]; break; } }
+      const t = (h-a.h)/((b.h-a.h)||1);
+      return { top:mix(a.top,b.top,t), bot:mix(a.bot,b.bot,t), licht:mix(a.licht,b.licht,t) };
+    }
+
+    // ---- Großtier (Rochen / Hai), das selten gemächlich durchgleitet ----
+    let gross = null, grossTimer = performance.now() + (15000 + Math.random()*25000);
+    function spawnGross(now){ const links = Math.random()<0.5;
+      gross = { typ: Math.random()<0.5 ? "rochen":"hai", x: links?-170:W+170, dir: links?1:-1,
+        y: H*0.22 + Math.random()*H*0.3, v: 0.5+Math.random()*0.5, ph: Math.random()*6.28 }; }
+    function zeichneGross(gr){
+      ctx.save(); ctx.translate(gr.x, gr.y); ctx.scale(gr.dir, 1);
+      if (gr.typ === "rochen"){ const flap = Math.sin(gr.ph)*22; ctx.scale(1.5,1.5); ctx.globalAlpha = 0.72;
+        const col = "#163f57"; ctx.fillStyle = col;
+        ctx.beginPath(); ctx.moveTo(42,0);
+        ctx.quadraticCurveTo(6,-14,-52,-6-flap); ctx.quadraticCurveTo(-16,0,-52,6+flap); ctx.quadraticCurveTo(6,14,42,0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle="#0e2d40"; ctx.beginPath(); ctx.ellipse(26,0,10,7,0,0,6.28); ctx.fill();
+        ctx.strokeStyle=col; ctx.lineWidth=3; ctx.lineCap="round";
+        ctx.beginPath(); ctx.moveTo(-48,0); ctx.quadraticCurveTo(-80,Math.sin(gr.ph)*8,-108,Math.sin(gr.ph)*14); ctx.stroke();
+      } else { ctx.scale(1.4,1.4); ctx.globalAlpha = 0.75;
+        const col = "#2f4a5a"; ctx.fillStyle = col;
+        ctx.beginPath(); ctx.moveTo(72,0);
+        ctx.quadraticCurveTo(20,-20,-48,-7);
+        ctx.quadraticCurveTo(-78,-5,-98,-20+Math.sin(gr.ph)*5); ctx.lineTo(-82,0);
+        ctx.lineTo(-98,20+Math.sin(gr.ph)*5); ctx.quadraticCurveTo(-78,5,-48,7);
+        ctx.quadraticCurveTo(20,18,72,0); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-2,-18); ctx.lineTo(14,-46); ctx.lineTo(26,-16); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(18,8); ctx.lineTo(34,30); ctx.lineTo(40,8); ctx.closePath(); ctx.fill();
+        ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(52,-4,3,0,6.28); ctx.fill();
+        ctx.fillStyle="#06283d"; ctx.beginPath(); ctx.arc(53,-4,1.6,0,6.28); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // ---- Anemone (wiegt sich) ----
+    function zeichneAnemone(x, farbe, phase){ const b = SAND(), tt = performance.now()/1000;
+      ctx.save(); ctx.translate(x, b-4);
+      ctx.fillStyle = shade(farbe,-0.15); ctx.beginPath(); ctx.ellipse(0,0,15,7,0,0,6.28); ctx.fill();
+      ctx.strokeStyle = farbe; ctx.lineCap = "round";
+      for (let i=-5;i<=5;i++){ const sway=Math.sin(tt*1.4+phase+i*0.5)*5, len=20+(5-Math.abs(i))*3; ctx.lineWidth=4;
+        ctx.beginPath(); ctx.moveTo(i*2.3,0); ctx.quadraticCurveTo(i*3+sway,-len*0.6,i*3.2+sway*1.5,-len); ctx.stroke(); }
+      ctx.fillStyle = shade(farbe,0.35);
+      for (let i=-5;i<=5;i++){ const sway=Math.sin(tt*1.4+phase+i*0.5)*5, len=20+(5-Math.abs(i))*3;
+        ctx.beginPath(); ctx.arc(i*3.2+sway*1.5,-len,2.4,0,6.28); ctx.fill(); }
+      ctx.restore(); }
+
     async function ladeFische() {
       try {
         const res = await fetch("/api/fish"); if (!res.ok) return;
@@ -729,6 +795,9 @@
       else if (muster===2){ c.fillStyle="rgba(255,255,255,.24)";
         for (let gx=-bw*0.5; gx<bw*0.75; gx+=s*0.34) for (let gy=-bh*0.55; gy<bh*0.6; gy+=s*0.32){ c.beginPath(); c.arc(gx,gy,s*0.075,0,6.2832); c.fill(); } }
       c.fillStyle = "rgba(255,255,255,.16)"; c.beginPath(); c.ellipse(-s*0.1,-bh*0.5,bw*0.6,bh*0.3,0,0,6.2832); c.fill();
+      // Lichtkante von oben (Rim-Light)
+      c.strokeStyle = "rgba(230,248,255,.5)"; c.lineWidth = Math.max(1, s*0.05);
+      c.beginPath(); c.ellipse(0,-bh*0.08,bw*0.92,bh*0.92,0,Math.PI,2*Math.PI); c.stroke();
       c.restore();
       // Brustflosse (flattert)
       const pf = 0.5+0.5*Math.sin(ph*1.4);
@@ -817,6 +886,7 @@
         else if (d.typ === "statue") zeichneStatue(d.x);
         else if (d.typ === "truhe") zeichneTruhe(d.x);
         else if (d.typ === "seestern") zeichneSeestern(d.x, d.farbe, d.rot);
+        else if (d.typ === "anemone") zeichneAnemone(d.x, d.farbe, d.phase);
       }
     }
 
@@ -967,11 +1037,21 @@
     function frame() {
       nachtF = nachtFaktor();
       const t = performance.now()/1000;
-      // Wasser-Tiefe
+      // Wasser-Tiefe nach Tageszeit
+      const wf = wasserFarben(); const L = wf.licht;
       const g = ctx.createLinearGradient(0,0,0,H);
-      g.addColorStop(0,"#0f6190"); g.addColorStop(0.45,"#0a4668"); g.addColorStop(0.8,"#073247"); g.addColorStop(1,"#041d2b");
+      g.addColorStop(0, rgb(wf.top)); g.addColorStop(0.55, rgb(mix(wf.top,wf.bot,0.62))); g.addColorStop(1, rgb(wf.bot));
       ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
-      // Lichtstrahlen (weich wandernd, additiv)
+      // Wasseroberfläche oben (Lichtband + Kräuseln)
+      const surfH = 50;
+      const tg = ctx.createLinearGradient(0,0,0,surfH);
+      tg.addColorStop(0, rgba(L, 0.22*(1-nachtF))); tg.addColorStop(1, rgba(L, 0));
+      ctx.fillStyle=tg; ctx.fillRect(0,0,W,surfH);
+      if (nachtF < 0.95){ ctx.save(); ctx.globalCompositeOperation="lighter";
+        for (let r=0;r<3;r++){ ctx.globalAlpha=(0.09-0.025*r)*(1-nachtF); ctx.strokeStyle=rgb(L); ctx.lineWidth=2;
+          ctx.beginPath(); for (let x=0;x<=W;x+=12){ const y=7+r*7+Math.sin(x/55+t*1.6+r)*3; if(x===0)ctx.moveTo(x,y); else ctx.lineTo(x,y);} ctx.stroke(); }
+        ctx.restore(); }
+      // Lichtstrahlen (weich wandernd, additiv, Tageslicht-Farbe)
       ctx.save(); ctx.globalCompositeOperation="lighter";
       for (let i=0;i<5;i++){
         const base=(W/5)*i + Math.sin(t*0.08+i*1.3)*45 + 30;
@@ -979,10 +1059,15 @@
         const a=Math.max(0,(0.06+0.03*Math.sin(t*0.5+i))*(1-nachtF));
         if (a<=0) continue;
         const lg=ctx.createLinearGradient(base,0,base+140,H);
-        lg.addColorStop(0,"rgba(175,228,255,"+a.toFixed(3)+")"); lg.addColorStop(1,"rgba(175,228,255,0)");
+        lg.addColorStop(0, rgba(L, a)); lg.addColorStop(1, rgba(L, 0));
         ctx.fillStyle=lg; ctx.beginPath();
         ctx.moveTo(base,0); ctx.lineTo(base+br,0); ctx.lineTo(base+br+180,H); ctx.lineTo(base+160,H); ctx.closePath(); ctx.fill();
       }
+      // Licht-Schimmer über der Szene (weiche wandernde Lichtflecken)
+      for (let i=0;i<7;i++){ const a=0.026*(1-nachtF); if (a<=0) break;
+        const cx=(i+0.5)*W/7 + Math.sin(t*0.3+i)*60, cy=H*0.16 + ((i*2)%5)*H*0.14 + Math.cos(t*0.25+i)*40, rad=110+40*Math.sin(t*0.5+i);
+        const rg=ctx.createRadialGradient(cx,cy,0,cx,cy,rad); rg.addColorStop(0, rgba(L,a)); rg.addColorStop(1, rgba(L,0));
+        ctx.fillStyle=rg; ctx.fillRect(cx-rad,cy-rad,rad*2,rad*2); }
       ctx.restore();
       // Hintergrundfische (ferne Silhouetten)
       ctx.save(); ctx.fillStyle="#0c3a55";
@@ -1048,6 +1133,10 @@
       // Fische (eigene Verhaltenslogik)
       const jetzt = performance.now();
       for (const f of fische) updateFisch(f, jetzt);
+      // Großtier (Rochen/Hai) gleitet selten durch
+      if (!gross && jetzt > grossTimer && nachtF < 0.6) spawnGross(jetzt);
+      if (gross){ gross.x += gross.v * gross.dir; gross.ph += 0.045; zeichneGross(gross);
+        if (gross.x < -200 || gross.x > W+200){ gross=null; grossTimer = jetzt + (35000 + Math.random()*55000); } }
       // Vordergrund-Algen (Fische verschwinden teils dahinter)
       zeichneAlgenVorn(t);
       // Blasen
