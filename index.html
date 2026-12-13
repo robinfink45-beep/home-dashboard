@@ -385,23 +385,28 @@
     let calOffen = false, calMode = "month", calAnchor = new Date();
     const WD = ["Mo","Di","Mi","Do","Fr","Sa","So"];
     const isoOf = (d) => d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate());
-    function openCal() { calOffen = true; calAnchor = new Date(); calView.classList.add("open"); renderKalender(); }
-    function closeCal() { calOffen = false; calView.classList.remove("open"); }
+    let calAutoTimer = null;
+    function calAutoReset() { if (calAutoTimer) clearTimeout(calAutoTimer); if (calOffen) calAutoTimer = setTimeout(closeCal, 120000); }
+    function openCal() { if (calOffen) return; calOffen = true; calAnchor = new Date(); calView.classList.add("open"); renderKalender(); calAutoReset(); }
+    function closeCal() { if (!calOffen) return; calOffen = false; calView.classList.remove("open");
+      if (calAutoTimer) { clearTimeout(calAutoTimer); calAutoTimer = null; }
+      requestAnimationFrame(frame); } // Aquarium wieder starten
     function shiftCal(dir) {
       if (calMode === "month") calAnchor.setMonth(calAnchor.getMonth() + dir);
       else calAnchor.setDate(calAnchor.getDate() + dir * 7);
-      calAnchor = new Date(calAnchor); renderKalender();
+      calAnchor = new Date(calAnchor); renderKalender(); calAutoReset();
     }
     document.getElementById("calBtn").onclick = openCal;
     document.getElementById("calBack").onclick = closeCal;
-    document.getElementById("calToday").onclick = () => { calAnchor = new Date(); renderKalender(); };
+    document.getElementById("calToday").onclick = () => { calAnchor = new Date(); renderKalender(); calAutoReset(); };
     document.getElementById("calPrev").onclick = () => shiftCal(-1);
     document.getElementById("calNext").onclick = () => shiftCal(1);
     document.getElementById("calMode").onclick = () => {
       calMode = calMode === "month" ? "week" : "month";
       document.getElementById("calMode").textContent = calMode === "month" ? "Woche" : "Monat";
-      renderKalender();
+      renderKalender(); calAutoReset();
     };
+    calView.addEventListener("pointerdown", calAutoReset); // bei Bedienung Timer neu starten
     function tagDeko(iso, cell) {
       const s = schichtDaten && schichtDaten[iso];
       if (s && SCHICHT_STIL[s.label]) { const st = SCHICHT_STIL[s.label];
@@ -1035,6 +1040,7 @@
     }
 
     function frame() {
+      if (calOffen) return; // Aquarium pausiert, während der Kalender offen ist
       nachtF = nachtFaktor();
       const t = performance.now()/1000;
       // Wasser-Tiefe nach Tageszeit
@@ -1152,7 +1158,7 @@
       ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
       // Nacht-Schleier
       if (nachtF > 0.01) { ctx.fillStyle = "rgba(4,14,26," + (0.55*nachtF).toFixed(3) + ")"; ctx.fillRect(0,0,W,H); }
-      requestAnimationFrame(frame);
+      if (!calOffen) requestAnimationFrame(frame);
     }
     frame();
 
