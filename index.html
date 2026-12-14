@@ -349,14 +349,16 @@
     // Termin-Formular
     const evOverlay = document.getElementById("evOverlay");
     let editId = null;
-    document.getElementById("addEvent").onclick = () => {
+    function openAdd(iso) {
       editId = null;
       document.getElementById("evTitle").textContent = "Neuer Termin";
-      document.getElementById("e_date").value = heuteISO();
+      document.getElementById("e_date").value = iso || heuteISO();
       document.getElementById("e_title").value = ""; document.getElementById("e_time").value = "";
       document.getElementById("e_who").value = "Zusammen";
       evOverlay.classList.add("show"); document.getElementById("e_title").focus();
-    };
+      if (calOffen) calAutoReset();
+    }
+    document.getElementById("addEvent").onclick = () => openAdd(heuteISO());
     function openEdit(it) {
       editId = it.id;
       document.getElementById("evTitle").textContent = "Termin bearbeiten";
@@ -365,6 +367,7 @@
       document.getElementById("e_time").value = it.time || "";
       document.getElementById("e_who").value = it.who || "Zusammen";
       evOverlay.classList.add("show"); document.getElementById("e_title").focus();
+      if (calOffen) calAutoReset();
     }
     document.getElementById("e_cancel").onclick = () => { editId = null; evOverlay.classList.remove("show"); };
     document.getElementById("e_save").onclick = async () => {
@@ -439,8 +442,12 @@
           const evs = itemsFor(iso); const max = 3;
           evs.slice(0, max).forEach(t => { const e = document.createElement("div"); e.className = "ev";
             e.innerHTML = '<span class="d" style="background:' + (t.apple ? "#4aa8ff" : "#45c17a") + '"></span>';
-            e.appendChild(document.createTextNode((t.time ? t.time + " " : "") + t.title)); cell.appendChild(e); });
+            e.appendChild(document.createTextNode((t.time ? t.time + " " : "") + t.title));
+            e.onclick = (ev) => { ev.stopPropagation(); if (!t.apple) openEdit(t); };
+            if (!t.apple) e.style.cursor = "pointer";
+            cell.appendChild(e); });
           if (evs.length > max) { const m = document.createElement("div"); m.className = "more"; m.textContent = "+" + (evs.length - max) + " mehr"; cell.appendChild(m); }
+          cell.style.cursor = "pointer"; cell.onclick = () => openAdd(iso);
           body.appendChild(cell);
         }
         wrap.appendChild(head); wrap.appendChild(body); grid.appendChild(wrap);
@@ -458,7 +465,11 @@
           const evs = itemsFor(iso);
           evs.forEach(t => { const e = document.createElement("div"); e.className = "we";
             e.innerHTML = '<span class="t">' + (t.time || "•") + "</span>";
-            e.appendChild(document.createTextNode(t.title)); col.appendChild(e); });
+            e.appendChild(document.createTextNode(t.title));
+            e.onclick = (ev) => { ev.stopPropagation(); if (!t.apple) openEdit(t); };
+            if (!t.apple) e.style.cursor = "pointer";
+            col.appendChild(e); });
+          col.style.cursor = "pointer"; col.onclick = () => openAdd(iso);
           wk.appendChild(col);
         }
         grid.appendChild(wk);
@@ -468,7 +479,8 @@
         '<span><span class="d" style="background:#45c17a"></span>eigener Termin</span>' +
         '<span><span class="d" style="background:#4aa8ff"></span>Apple-Kalender</span>' +
         '<span><span class="d" style="background:#f5a623"></span>Merle Schicht</span>' +
-        '<span><span class="d" style="background:#b5702f"></span>Müll</span>';
+        '<span><span class="d" style="background:#b5702f"></span>Müll</span>' +
+        '<span style="margin-left:auto;opacity:.75">Tag antippen = hinzufügen · eigenen Termin antippen = ändern</span>';
     }
     // Wischen: links -> Kalender auf, rechts -> zu
     let tsx = 0, tsy = 0, tst = 0;
