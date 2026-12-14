@@ -793,7 +793,6 @@
       const seesterne = Math.max(1, Math.floor(W / 620));
       for (let i = 0; i < seesterne; i++) deko.push({ typ: "seestern", x: 60 + Math.random() * (W - 120), farbe: ["#ff8c42","#e76f51","#f4a261"][i % 3], rot: Math.random()*6.28 });
       deko.push({ typ: "stein", x: Math.round(W*0.28), s: 16 }); // Sprudler-Stein
-      deko.push({ typ: "baum", x: Math.round(W * 0.58) }); // Mini-Weihnachtsbaum
       const anemonen = Math.max(2, Math.floor(W / 520));
       for (let i = 0; i < anemonen; i++) deko.push({ typ: "anemone", x: 50 + Math.random() * (W - 100), farbe: ["#ff6fae","#9b7bff","#38d6c0","#ffb14e"][i % 4], phase: Math.random()*6.28 });
       const korallen = Math.max(5, Math.floor(W / 220));
@@ -1483,6 +1482,7 @@
       updateMikro();  // Mini-Schwarm
       // Vordergrund-Algen (Fische verschwinden teils dahinter)
       zeichneAlgenVorn(t);
+      zeichneBaum(W * 0.5); // Weihnachtsbaum im Vordergrund (immer sichtbar)
       // Blasen
       for (const b of blasen){ b.y-=b.v; b.x+=Math.sin(b.y/40)*0.3; }
       blasen = blasen.filter(b => b.y>-10); while (blasen.length<18) neueBlase();
