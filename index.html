@@ -1044,16 +1044,53 @@
     }
 
     // ---- Mini-Weihnachtsbaum am Boden ----
-    function zeichneBaum(x){ const b=SAND(); ctx.save(); ctx.translate(x, b); ctx.scale(1.9, 1.9);
-      ctx.fillStyle="#6b4a2b"; ctx.fillRect(-4,-8,8,8);
+    function zeichneBaum(x){ const b=SAND(); ctx.save(); ctx.translate(x, b); ctx.scale(2.6, 2.6);
+      // Stamm
+      ctx.fillStyle="#6b4a2b"; ctx.fillRect(-4,-14,8,14);
+      // Tanne (4 Ebenen)
       ctx.fillStyle="#1f7a43";
-      for(let i=0;i<3;i++){ const yy=-8-i*16, w=24-i*6; ctx.beginPath(); ctx.moveTo(0,yy-22); ctx.lineTo(-w,yy); ctx.lineTo(w,yy); ctx.closePath(); ctx.fill(); }
-      const tt=performance.now()/500, farben=["#ffd23f","#ff5d5d","#5db0ff","#ffffff"];
-      const punkte=[[-10,-14],[8,-20],[-4,-30],[10,-40],[-12,-44],[0,-52]];
-      punkte.forEach((pt,i)=>{ ctx.fillStyle=farben[i%farben.length]; ctx.globalAlpha=0.55+0.45*Math.abs(Math.sin(tt+i)); ctx.beginPath(); ctx.arc(pt[0],pt[1],2.6,0,6.28); ctx.fill(); });
+      for(let i=0;i<4;i++){ const yy=-14-i*17, w=30-i*6; ctx.beginPath(); ctx.moveTo(0,yy-26); ctx.lineTo(-w,yy); ctx.lineTo(w,yy); ctx.closePath(); ctx.fill(); }
+      // Kugeln (blinken)
+      const tt=performance.now()/500, farben=["#ffd23f","#ff5d5d","#5db0ff","#ffffff","#ff8ad8"];
+      const punkte=[[-12,-22],[10,-30],[-6,-42],[12,-54],[-14,-58],[2,-66],[-2,-78],[9,-84]];
+      punkte.forEach((pt,i)=>{ ctx.fillStyle=farben[i%farben.length]; ctx.globalAlpha=0.55+0.45*Math.abs(Math.sin(tt+i)); ctx.beginPath(); ctx.arc(pt[0],pt[1],2.8,0,6.28); ctx.fill(); });
+      // Lichtergirlande am Baum
+      ctx.globalAlpha=0.8; ctx.strokeStyle="rgba(255,235,150,.6)"; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(-18,-28); ctx.quadraticCurveTo(0,-20,16,-34); ctx.stroke();
+      // Stern
       ctx.globalAlpha=1; ctx.fillStyle="#ffd23f"; ctx.beginPath();
-      for(let i=0;i<10;i++){ const a=Math.PI/5*i-Math.PI/2, rr=i%2?2:5; const px=Math.cos(a)*rr, py=-74+Math.sin(a)*rr; if(i===0)ctx.moveTo(px,py); else ctx.lineTo(px,py);} ctx.closePath(); ctx.fill();
+      for(let i=0;i<10;i++){ const a=Math.PI/5*i-Math.PI/2, rr=i%2?2.5:6; const px=Math.cos(a)*rr, py=-100+Math.sin(a)*rr; if(i===0)ctx.moveTo(px,py); else ctx.lineTo(px,py);} ctx.closePath(); ctx.fill();
+      // Geschenke am Fuß (vor dem Stamm)
+      function geschenk(gx, w, h, col, band){ ctx.fillStyle=col; ctx.fillRect(gx-w/2, -h, w, h);
+        ctx.fillStyle=band; ctx.fillRect(gx-1.3, -h, 2.6, h); ctx.fillRect(gx-w/2, -h+h*0.5, w, 2.4);
+        ctx.beginPath(); ctx.arc(gx-2.2,-h-1.5,2,0,6.28); ctx.arc(gx+2.2,-h-1.5,2,0,6.28); ctx.fill(); }
+      geschenk(-26, 17, 13, "#c0392b", "#f4d03f");
+      geschenk(-8, 12, 9, "#2e86c1", "#ffffff");
+      geschenk(22, 19, 15, "#27ae60", "#e74c3c");
+      geschenk(9, 11, 8, "#8e44ad", "#f4d03f");
       ctx.restore(); }
+
+    // Lichterkette oben
+    const LK_FARBEN = ["#ff5d5d","#ffd23f","#5db0ff","#71e06b","#ff8ad8"];
+    function zeichneLichterkette(t){ ctx.save();
+      ctx.strokeStyle="rgba(30,45,40,.5)"; ctx.lineWidth=2;
+      ctx.beginPath(); for(let x=0;x<=W;x+=12){ const y=14+Math.sin(x/95)*12; if(x===0)ctx.moveTo(x,y); else ctx.lineTo(x,y);} ctx.stroke();
+      const n=Math.max(6, Math.floor(W/90));
+      for(let i=0;i<=n;i++){ const x=(W/n)*i, y=14+Math.sin(x/95)*12+7, col=LK_FARBEN[i%LK_FARBEN.length];
+        ctx.globalAlpha=0.55+0.45*Math.abs(Math.sin(t*2+i)); ctx.fillStyle=col;
+        ctx.beginPath(); ctx.arc(x,y,4,0,6.28); ctx.fill();
+        ctx.globalAlpha*=0.35; ctx.beginPath(); ctx.arc(x,y,8,0,6.28); ctx.fill(); }
+      ctx.globalAlpha=1; ctx.restore(); }
+
+    // leichter "Schnee" nahe der Oberfläche
+    let schnee=[];
+    function baueSchnee(){ schnee=[]; for(let i=0;i<16;i++) schnee.push({ x:Math.random()*W, y:Math.random()*H*0.5, r:1+Math.random()*2, v:0.2+Math.random()*0.4, ph:Math.random()*6 }); }
+    baueSchnee(); addEventListener("resize", baueSchnee);
+    function zeichneSchnee(){ ctx.save(); ctx.fillStyle="#ffffff";
+      for(const s of schnee){ s.y+=s.v; s.ph+=0.02; s.x+=Math.sin(s.ph)*0.4;
+        if(s.y>H*0.62){ s.y=-4; s.x=Math.random()*W; }
+        ctx.globalAlpha=0.5*(1-0.4*nachtF); ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,6.28); ctx.fill(); }
+      ctx.globalAlpha=1; ctx.restore(); }
 
     async function ladeFische() {
       try {
@@ -1519,6 +1556,8 @@
       // Vordergrund-Algen (Fische verschwinden teils dahinter)
       zeichneAlgenVorn(t);
       zeichneBaum(W * 0.5); // Weihnachtsbaum im Vordergrund (immer sichtbar)
+      zeichneLichterkette(t); // Lichterkette oben
+      zeichneSchnee();        // sanfter Schnee
       // Blasen
       for (const b of blasen){ b.y-=b.v; b.x+=Math.sin(b.y/40)*0.3; }
       blasen = blasen.filter(b => b.y>-10); while (blasen.length<18) neueBlase();
