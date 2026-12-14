@@ -113,6 +113,45 @@
       #calLegend { font-size: 3vw; } .calweek .we, .calweek .wk { font-size: 3vw; }
     }
 
+    /* ===== Handy-Ansicht (Hochformat) ===== */
+    #mobil { display: none; position: fixed; inset: 0; z-index: 12; background: #06283d; color: var(--text); flex-direction: column; }
+    @media (orientation: portrait) {
+      #tank, .shade, .layer, #calView { display: none !important; }
+      #mobil { display: flex; }
+    }
+    .m-head { padding: 18px 18px 8px; }
+    .m-greet { font-size: 4.5vw; color: #cfe8ff; }
+    .m-clock { font-size: 15vw; font-weight: 700; line-height: 1; }
+    .m-date { font-size: 4.3vw; color: var(--muted); margin-top: 2px; }
+    .m-tabs { display: flex; gap: 8px; padding: 6px 14px 8px; }
+    .m-tab { flex: 1; padding: 11px; border-radius: 12px; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.05); color: var(--text); font-size: 4vw; }
+    .m-tab.aktiv { background: rgba(74,168,255,.25); border-color: var(--accent); }
+    .m-body { flex: 1; overflow-y: auto; padding: 4px 14px 96px; }
+    .m-tag { margin-bottom: 14px; }
+    .m-tagkopf { font-size: 3.7vw; font-weight: 700; color: #cfe8ff; margin: 10px 0 6px; position: sticky; top: 0; background: #06283d; padding: 5px 0; }
+    .m-chip { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 11px; background: rgba(255,255,255,.06); border-left: 4px solid #888; margin-bottom: 6px; font-size: 3.7vw; }
+    .m-chip .punkt { width: 11px; height: 11px; border-radius: 50%; flex: none; display: inline-block; }
+    .m-ev { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 11px; background: rgba(255,255,255,.045); margin-bottom: 6px; }
+    .m-ev .zeit { font-size: 4vw; font-weight: 600; color: var(--accent); min-width: 3.6em; }
+    .m-ev .zeit.allday { font-size: 3.1vw; color: var(--muted); }
+    .m-ev .titel { flex: 1; font-size: 4vw; }
+    .m-ev .who { font-size: 4vw; color: var(--muted); }
+    .m-ev .src { font-size: 4vw; }
+    .m-leer { color: var(--muted); font-size: 3.6vw; padding: 6px 2px; }
+    .m-add { position: fixed; left: 14px; right: 14px; bottom: 16px; height: 54px; border: none; border-radius: 16px;
+      background: var(--accent); color: #04203f; font-size: 4.6vw; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,.4); z-index: 13; }
+    .m-add:active { transform: scale(.98); }
+    .m-mhead { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 10px; }
+    .m-mtitle { font-size: 4.6vw; font-weight: 700; text-transform: capitalize; }
+    .m-mnav { display: flex; gap: 8px; }
+    .m-mnav button { width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.06); color: var(--text); font-size: 5vw; }
+    .m-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 4px; }
+    .m-gh { font-size: 2.9vw; color: var(--muted); text-align: center; padding-bottom: 2px; }
+    .m-cell { min-height: 12vw; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); border-radius: 8px; padding: 4px 0; display: flex; flex-direction: column; align-items: center; font-size: 3.2vw; }
+    .m-cell.off { opacity: .35; } .m-cell.heute { border-color: var(--accent); background: rgba(74,168,255,.14); }
+    .m-dots { display: flex; gap: 2px; flex-wrap: wrap; justify-content: center; margin-top: 3px; }
+    .m-dots i { width: 5px; height: 5px; border-radius: 50%; display: block; }
+
     /* dezenter Fisch-Hinzufügen-Knopf unten links */
     .fishAdd { position: absolute; left: 4vw; bottom: 4vh; pointer-events: auto;
       height: 52px; padding: 0 18px; border-radius: 26px; background: rgba(10,53,80,.5);
@@ -202,6 +241,21 @@
     <div id="calLegend"></div>
   </div>
 
+  <!-- Handy-Ansicht (Hochformat): kein Aquarium, direkt der Kalender -->
+  <div id="mobil">
+    <div class="m-head">
+      <div class="m-greet" id="mGreet">Hallo</div>
+      <div class="m-clock" id="mClock">--:--</div>
+      <div class="m-date" id="mDate"></div>
+    </div>
+    <div class="m-tabs">
+      <button class="m-tab aktiv" id="mTabAgenda">Agenda</button>
+      <button class="m-tab" id="mTabMonat">Monat</button>
+    </div>
+    <div class="m-body" id="mBody"></div>
+    <button class="m-add" id="mAdd">+ Termin hinzufügen</button>
+  </div>
+
   <!-- Termin-Formular -->
   <div class="overlay" id="evOverlay">
     <div class="card">
@@ -284,6 +338,9 @@
         now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
       const h = now.getHours();
       document.getElementById("greeting").textContent = h < 11 ? "Guten Morgen" : h < 18 ? "Schönen Tag" : "Guten Abend";
+      const mc = document.getElementById("mClock"); if (mc) mc.textContent = pad(now.getHours()) + ":" + pad(now.getMinutes());
+      const md = document.getElementById("mDate"); if (md) md.textContent = now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+      const mg = document.getElementById("mGreet"); if (mg) mg.textContent = document.getElementById("greeting").textContent;
     }
 
     // ===================== TERMINE =====================
@@ -302,6 +359,7 @@
       try { const r = await fetch("/api/ical"); if (r.ok) APE = await r.json(); } catch (e) {}
       renderPanel();
       if (calOffen) renderKalender();
+      if (istPortrait()) renderMobil();
     }
     function buildEventLi(t) {
       const li = document.createElement("li"); li.className = "event" + (t.apple ? " apple" : "");
@@ -386,6 +444,9 @@
     // ===================== KALENDER-ANSICHT =====================
     const calView = document.getElementById("calView");
     let calOffen = false, calMode = "month", calAnchor = new Date();
+    let aquariumLaeuft = false;
+    function istPortrait(){ return window.matchMedia("(orientation: portrait)").matches; }
+    function aquariumPruefen(){ if (!aquariumLaeuft && !calOffen && !istPortrait()) { aquariumLaeuft = true; requestAnimationFrame(frame); } }
     const WD = ["Mo","Di","Mi","Do","Fr","Sa","So"];
     const isoOf = (d) => d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate());
     let calAutoTimer = null;
@@ -393,7 +454,7 @@
     function openCal() { if (calOffen) return; calOffen = true; calAnchor = new Date(); calView.classList.add("open"); renderKalender(); calAutoReset(); }
     function closeCal() { if (!calOffen) return; calOffen = false; calView.classList.remove("open");
       if (calAutoTimer) { clearTimeout(calAutoTimer); calAutoTimer = null; }
-      requestAnimationFrame(frame); } // Aquarium wieder starten
+      aquariumPruefen(); } // Aquarium wieder starten
     function shiftCal(dir) {
       if (calMode === "month") calAnchor.setMonth(calAnchor.getMonth() + dir);
       else calAnchor.setDate(calAnchor.getDate() + dir * 7);
@@ -486,12 +547,86 @@
     let tsx = 0, tsy = 0, tst = 0;
     addEventListener("touchstart", e => { if (e.touches.length !== 1) return;
       tsx = e.touches[0].clientX; tsy = e.touches[0].clientY; tst = Date.now(); }, { passive: true });
-    addEventListener("touchend", e => { const t = e.changedTouches[0]; if (!t) return;
+    addEventListener("touchend", e => { if (istPortrait()) return; const t = e.changedTouches[0]; if (!t) return;
       const dx = t.clientX - tsx, dy = t.clientY - tsy;
       if (Date.now() - tst > 800 || Math.abs(dx) < 70 || Math.abs(dy) > 60) return;
       if (dx < 0 && !calOffen) openCal();
       else if (dx > 0 && calOffen) closeCal();
     }, { passive: true });
+
+    // ===================== HANDY-ANSICHT (Hochformat) =====================
+    let mMode = "agenda", mMonat = new Date();
+    function renderMobil(){ if (!istPortrait()) return; if (mMode === "agenda") renderAgenda(); else renderMobilMonat(); }
+    function mEventRow(t){
+      const row = document.createElement("div"); row.className = "m-ev";
+      const z = document.createElement("div"); z.className = "zeit" + (t.time ? "" : " allday"); z.textContent = t.time || "ganztägig"; row.appendChild(z);
+      const ti = document.createElement("div"); ti.className = "titel"; ti.textContent = t.title; row.appendChild(ti);
+      if (t.apple){ const s = document.createElement("div"); s.className = "src"; s.textContent = "🍎"; row.appendChild(s); }
+      else { const w = document.createElement("div"); w.className = "who"; w.textContent = "✎"; row.appendChild(w); row.onclick = () => openEdit(t); }
+      return row;
+    }
+    function renderAgenda(){
+      const b = document.getElementById("mBody"); if (!b) return; b.innerHTML = "";
+      let gab = false;
+      for (let i = 0; i < 60; i++){
+        const iso = isoPlus(i), evs = itemsFor(iso);
+        const mu = muellDaten && muellDaten[iso], sh = schichtDaten && schichtDaten[iso];
+        if (!(i <= 1 || evs.length || (mu && mu.length))) continue;
+        gab = true;
+        const d = new Date(iso);
+        const grp = document.createElement("div"); grp.className = "m-tag";
+        const kopf = document.createElement("div"); kopf.className = "m-tagkopf";
+        kopf.textContent = (i === 0 ? "Heute · " : i === 1 ? "Morgen · " : "") + d.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short" });
+        grp.appendChild(kopf);
+        if (sh && SCHICHT_STIL[sh.label]){ const st = SCHICHT_STIL[sh.label];
+          const c = document.createElement("div"); c.className = "m-chip"; c.style.borderLeftColor = st[1];
+          c.innerHTML = '<span class="punkt" style="background:' + st[1] + '"></span><span>' + st[0] + ' Merle: <b>' + st[2] + '</b>' + (SHIFT_ZEIT[sh.label] ? ' ab ' + SHIFT_ZEIT[sh.label] : '') + '</span>'; grp.appendChild(c); }
+        if (mu && mu.length){ const c = document.createElement("div"); c.className = "m-chip"; c.style.borderLeftColor = MUELL_FARBE[mu[0]] || "#888";
+          c.innerHTML = '🗑️ ' + mu.map(x => '<span class="punkt" style="background:' + (MUELL_FARBE[x] || "#888") + '"></span> ' + x).join(" · "); grp.appendChild(c); }
+        if (evs.length) evs.forEach(t => grp.appendChild(mEventRow(t)));
+        else if (i <= 1){ const z = document.createElement("div"); z.className = "m-leer"; z.textContent = "keine Termine"; grp.appendChild(z); }
+        b.appendChild(grp);
+      }
+      if (!gab) b.innerHTML = '<div class="m-leer">Nichts anstehend in den nächsten Wochen.</div>';
+    }
+    function renderMobilMonat(){
+      const b = document.getElementById("mBody"); if (!b) return; b.innerHTML = "";
+      const heute = heuteISO();
+      const head = document.createElement("div"); head.className = "m-mhead";
+      const title = document.createElement("div"); title.className = "m-mtitle"; title.textContent = mMonat.toLocaleDateString("de-DE", { month: "long", year: "numeric" });
+      const nav = document.createElement("div"); nav.className = "m-mnav";
+      const prev = document.createElement("button"); prev.textContent = "‹"; prev.onclick = () => { mMonat.setMonth(mMonat.getMonth() - 1); mMonat = new Date(mMonat); renderMobilMonat(); };
+      const next = document.createElement("button"); next.textContent = "›"; next.onclick = () => { mMonat.setMonth(mMonat.getMonth() + 1); mMonat = new Date(mMonat); renderMobilMonat(); };
+      nav.appendChild(prev); nav.appendChild(next); head.appendChild(title); head.appendChild(nav); b.appendChild(head);
+      const grid = document.createElement("div"); grid.className = "m-grid";
+      ["Mo","Di","Mi","Do","Fr","Sa","So"].forEach(w => { const g = document.createElement("div"); g.className = "m-gh"; g.textContent = w; grid.appendChild(g); });
+      const first = new Date(mMonat.getFullYear(), mMonat.getMonth(), 1);
+      const start = new Date(first); start.setDate(first.getDate() - ((first.getDay() + 6) % 7));
+      for (let i = 0; i < 42; i++){
+        const d = new Date(start); d.setDate(start.getDate() + i); const iso = isoOf(d);
+        const cell = document.createElement("div"); cell.className = "m-cell";
+        if (d.getMonth() !== mMonat.getMonth()) cell.classList.add("off");
+        if (iso === heute) cell.classList.add("heute");
+        cell.appendChild(document.createTextNode(d.getDate()));
+        const dots = document.createElement("div"); dots.className = "m-dots";
+        const sh = schichtDaten && schichtDaten[iso], mu = muellDaten && muellDaten[iso], evs = itemsFor(iso);
+        if (sh && SCHICHT_STIL[sh.label]){ const n = document.createElement("i"); n.style.background = SCHICHT_STIL[sh.label][1]; dots.appendChild(n); }
+        if (mu && mu.length){ const n = document.createElement("i"); n.style.background = MUELL_FARBE[mu[0]] || "#888"; dots.appendChild(n); }
+        if (evs.length){ const n = document.createElement("i"); n.style.background = evs.some(e => !e.apple) ? "#45c17a" : "#4aa8ff"; dots.appendChild(n); }
+        cell.appendChild(dots);
+        cell.onclick = () => openAdd(iso);
+        grid.appendChild(cell);
+      }
+      b.appendChild(grid);
+    }
+    document.getElementById("mTabAgenda").onclick = () => { mMode = "agenda"; document.getElementById("mTabAgenda").classList.add("aktiv"); document.getElementById("mTabMonat").classList.remove("aktiv"); renderMobil(); };
+    document.getElementById("mTabMonat").onclick = () => { mMode = "monat"; document.getElementById("mTabMonat").classList.add("aktiv"); document.getElementById("mTabAgenda").classList.remove("aktiv"); renderMobil(); };
+    document.getElementById("mAdd").onclick = () => openAdd(heuteISO());
+    function ausrichtung(){ if (istPortrait()) renderMobil(); aquariumPruefen(); }
+    window.matchMedia("(orientation: portrait)").addEventListener("change", ausrichtung);
+    addEventListener("resize", ausrichtung);
+
+    // ===================== MERLES SCHICHT =====================
 
     // ===================== MERLES SCHICHT =====================
     let schichtDaten = null;
@@ -507,14 +642,14 @@
       try { const r = await fetch("merle-schichten.json"); if (r.ok) schichtDaten = await r.json(); } catch (e) {}
       zeigeSchicht();
     }
-    function zeigeSchicht() { renderPanel(); }
+    function zeigeSchicht() { renderPanel(); if (istPortrait()) renderMobil(); }
 
     // ===================== MÜLLKALENDER =====================
     let muellDaten = null;
     const MUELL_FARBE = { "Gelber Sack": "#e4d21a", "Restmüll": "#9aa0a6", "Biomüll": "#b5702f", "Altpapier": "#2f7fd1" };
     async function ladeMuell() {
       try { const r = await fetch("muell-egweil.json"); if (r.ok) muellDaten = await r.json(); } catch (e) {}
-      zeigeMuell();
+      zeigeMuell(); if (istPortrait()) renderMobil();
     }
     function zeigeMuell() {
       const el = document.getElementById("muell"); if (!el) return;
@@ -1052,7 +1187,8 @@
     }
 
     function frame() {
-      if (calOffen) return; // Aquarium pausiert, während der Kalender offen ist
+      if (calOffen || istPortrait()) { aquariumLaeuft = false; return; } // pausiert bei offenem Kalender oder im Hochformat
+      aquariumLaeuft = true;
       nachtF = nachtFaktor();
       const t = performance.now()/1000;
       // Wasser-Tiefe nach Tageszeit
@@ -1170,9 +1306,10 @@
       ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
       // Nacht-Schleier
       if (nachtF > 0.01) { ctx.fillStyle = "rgba(4,14,26," + (0.55*nachtF).toFixed(3) + ")"; ctx.fillRect(0,0,W,H); }
-      if (!calOffen) requestAnimationFrame(frame);
+      if (!calOffen && !istPortrait()) requestAnimationFrame(frame); else aquariumLaeuft = false;
     }
     frame();
+    ausrichtung();
 
     // Füttern per Tipp ins Wasser
     function futterAb(x){ for (let i=0;i<3;i++) futter.push({ x:x+(Math.random()-0.5)*30, y:20, vy:0.8+Math.random()*0.6 }); }
