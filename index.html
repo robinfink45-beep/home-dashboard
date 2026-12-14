@@ -152,6 +152,20 @@
     .m-dots { display: flex; gap: 2px; flex-wrap: wrap; justify-content: center; margin-top: 3px; }
     .m-dots i { width: 5px; height: 5px; border-radius: 50%; display: block; }
 
+    /* Tagesansicht (Termine eines Tages + Hinzufügen) */
+    #dayView { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; padding: 18px; z-index: 18; }
+    #dayView.show { display: flex; }
+    .daycard { width: 100%; max-width: 460px; max-height: 82vh; background: #0b3350; border: 1px solid rgba(255,255,255,.14); border-radius: 18px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+    .daycard-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,.1); }
+    .daycard-head #dayTitle { font-size: 18px; font-weight: 700; text-transform: capitalize; }
+    .daycard-body { padding: 12px 14px; overflow-y: auto; }
+    .daycard-add { margin: 6px 14px 16px; height: 50px; border: none; border-radius: 14px; background: var(--accent); color: #04203f; font-weight: 700; font-size: 16px; cursor: pointer; }
+    .daycard-add:active { transform: scale(.98); }
+    .daycard .m-ev, .daycard .m-chip, .daycard .m-leer { font-size: 15px; }
+    .daycard .m-ev .zeit { font-size: 15px; min-width: 3.4em; }
+    .daycard .m-ev .zeit.allday { font-size: 13px; }
+    .daycard .m-ev .titel, .daycard .m-ev .who, .daycard .m-ev .src { font-size: 15px; }
+
     /* dezenter Fisch-Hinzufügen-Knopf unten links */
     .fishAdd { position: absolute; left: 4vw; bottom: 4vh; pointer-events: auto;
       height: 52px; padding: 0 18px; border-radius: 26px; background: rgba(10,53,80,.5);
@@ -254,6 +268,15 @@
     </div>
     <div class="m-body" id="mBody"></div>
     <button class="m-add" id="mAdd">+ Termin hinzufügen</button>
+  </div>
+
+  <!-- Tagesansicht: alle Termine eines Tages + Hinzufügen -->
+  <div id="dayView">
+    <div class="daycard">
+      <div class="daycard-head"><div id="dayTitle"></div><button class="mini" id="dayClose">×</button></div>
+      <div class="daycard-body" id="dayBody"></div>
+      <button class="daycard-add" id="dayAdd">+ Termin an diesem Tag</button>
+    </div>
   </div>
 
   <!-- Termin-Formular -->
@@ -360,6 +383,7 @@
       renderPanel();
       if (calOffen) renderKalender();
       if (istPortrait()) renderMobil();
+      if (tagOffen) fuelleTag(tagOffen);
     }
     function buildEventLi(t) {
       const li = document.createElement("li"); li.className = "event" + (t.apple ? " apple" : "");
@@ -508,7 +532,7 @@
             if (!t.apple) e.style.cursor = "pointer";
             cell.appendChild(e); });
           if (evs.length > max) { const m = document.createElement("div"); m.className = "more"; m.textContent = "+" + (evs.length - max) + " mehr"; cell.appendChild(m); }
-          cell.style.cursor = "pointer"; cell.onclick = () => openAdd(iso);
+          cell.style.cursor = "pointer"; cell.onclick = () => openTag(iso);
           body.appendChild(cell);
         }
         wrap.appendChild(head); wrap.appendChild(body); grid.appendChild(wrap);
@@ -530,7 +554,7 @@
             e.onclick = (ev) => { ev.stopPropagation(); if (!t.apple) openEdit(t); };
             if (!t.apple) e.style.cursor = "pointer";
             col.appendChild(e); });
-          col.style.cursor = "pointer"; col.onclick = () => openAdd(iso);
+          col.style.cursor = "pointer"; col.onclick = () => openTag(iso);
           wk.appendChild(col);
         }
         grid.appendChild(wk);
@@ -614,7 +638,7 @@
         if (mu && mu.length){ const n = document.createElement("i"); n.style.background = MUELL_FARBE[mu[0]] || "#888"; dots.appendChild(n); }
         if (evs.length){ const n = document.createElement("i"); n.style.background = evs.some(e => !e.apple) ? "#45c17a" : "#4aa8ff"; dots.appendChild(n); }
         cell.appendChild(dots);
-        cell.onclick = () => openAdd(iso);
+        cell.onclick = () => openTag(iso);
         grid.appendChild(cell);
       }
       b.appendChild(grid);
@@ -622,6 +646,29 @@
     document.getElementById("mTabAgenda").onclick = () => { mMode = "agenda"; document.getElementById("mTabAgenda").classList.add("aktiv"); document.getElementById("mTabMonat").classList.remove("aktiv"); renderMobil(); };
     document.getElementById("mTabMonat").onclick = () => { mMode = "monat"; document.getElementById("mTabMonat").classList.add("aktiv"); document.getElementById("mTabAgenda").classList.remove("aktiv"); renderMobil(); };
     document.getElementById("mAdd").onclick = () => openAdd(heuteISO());
+    // ----- Tagesansicht -----
+    let tagOffen = null;
+    function fuelleTag(iso){
+      const d = new Date(iso);
+      document.getElementById("dayTitle").textContent = d.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+      const body = document.getElementById("dayBody"); body.innerHTML = "";
+      const sh = schichtDaten && schichtDaten[iso];
+      if (sh && SCHICHT_STIL[sh.label]){ const st = SCHICHT_STIL[sh.label];
+        const c = document.createElement("div"); c.className = "m-chip"; c.style.borderLeftColor = st[1];
+        c.innerHTML = '<span class="punkt" style="background:' + st[1] + '"></span><span>' + st[0] + ' Merle: <b>' + st[2] + '</b>' + (SHIFT_ZEIT[sh.label] ? ' ab ' + SHIFT_ZEIT[sh.label] : '') + '</span>'; body.appendChild(c); }
+      const mu = muellDaten && muellDaten[iso];
+      if (mu && mu.length){ const c = document.createElement("div"); c.className = "m-chip"; c.style.borderLeftColor = MUELL_FARBE[mu[0]] || "#888";
+        c.innerHTML = '🗑️ ' + mu.map(x => '<span class="punkt" style="background:' + (MUELL_FARBE[x] || "#888") + '"></span> ' + x).join(" · "); body.appendChild(c); }
+      const evs = itemsFor(iso);
+      if (evs.length) evs.forEach(t => body.appendChild(mEventRow(t)));
+      else { const z = document.createElement("div"); z.className = "m-leer"; z.textContent = "Keine Termine an diesem Tag."; body.appendChild(z); }
+    }
+    function openTag(iso){ tagOffen = iso; fuelleTag(iso); document.getElementById("dayView").classList.add("show"); if (calOffen) calAutoReset(); }
+    function closeTag(){ tagOffen = null; document.getElementById("dayView").classList.remove("show"); }
+    document.getElementById("dayClose").onclick = closeTag;
+    document.getElementById("dayView").addEventListener("click", (e) => { if (e.target.id === "dayView") closeTag(); });
+    document.getElementById("dayAdd").onclick = () => { if (tagOffen) openAdd(tagOffen); };
+
     function ausrichtung(){ if (istPortrait()) renderMobil(); aquariumPruefen(); }
     window.matchMedia("(orientation: portrait)").addEventListener("change", ausrichtung);
     addEventListener("resize", ausrichtung);
