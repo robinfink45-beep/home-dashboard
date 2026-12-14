@@ -720,8 +720,9 @@
 
     // ===================== AQUARIUM =====================
     const cv = document.getElementById("tank"), ctx = cv.getContext("2d");
-    let W = 0, H = 0, DPR = Math.min(window.devicePixelRatio || 1, 2);
-    function resize() { W = innerWidth; H = innerHeight; cv.width = W*DPR; cv.height = H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); }
+    let W = 0, H = 0, DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+    let gVignette = null, gSand = null, gWasser = null, gWasserSek = -1, gCacheH = -1;
+    function resize() { W = innerWidth; H = innerHeight; cv.width = W*DPR; cv.height = H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); gCacheH = -1; }
     addEventListener("resize", resize); resize();
     const SAND = () => H - 60;
 
@@ -813,7 +814,7 @@
 
     // Schwebeteilchen ("marine snow")
     let partikel = [];
-    function bauePartikel(){ partikel=[]; const n=Math.max(45, Math.floor(W/18));
+    function bauePartikel(){ partikel=[]; const n=Math.max(35, Math.floor(W/26));
       for(let i=0;i<n;i++) partikel.push({ x:Math.random()*W, y:Math.random()*H, r:0.5+Math.random()*1.7,
         vx:(Math.random()-0.5)*0.12, vy:0.08+Math.random()*0.28, a:0.12+Math.random()*0.4 }); }
     bauePartikel(); addEventListener("resize", bauePartikel);
@@ -1029,7 +1030,7 @@
     }
 
     // ---- Mini-Weihnachtsbaum am Boden ----
-    function zeichneBaum(x){ const b=SAND(); ctx.save(); ctx.translate(x, b);
+    function zeichneBaum(x){ const b=SAND(); ctx.save(); ctx.translate(x, b); ctx.scale(1.9, 1.9);
       ctx.fillStyle="#6b4a2b"; ctx.fillRect(-4,-8,8,8);
       ctx.fillStyle="#1f7a43";
       for(let i=0;i<3;i++){ const yy=-8-i*16, w=24-i*6; ctx.beginPath(); ctx.moveTo(0,yy-22); ctx.lineTo(-w,yy); ctx.lineTo(w,yy); ctx.closePath(); ctx.fill(); }
@@ -1068,10 +1069,12 @@
       c.closePath();
     }
     function zeichneFischAuf(c, f, scl) {
-      const s = 26*f.size*scl, satt = 1-(f.hunger||0), alpha = 0.6+0.4*satt;
+      const s = 26*f.size*scl, alpha = 1;
       c.save(); c.translate(f.x, f.y); c.scale(f.dir, 1); c.globalAlpha = alpha;
       const dy = (f.prevY != null) ? (f.y - f.prevY) : 0; f.prevY = f.y;
-      c.rotate(Math.max(-0.22, Math.min(0.22, dy * 0.03)) * f.dir); // Neigung beim Auf-/Abtauchen
+      const tgt = Math.max(-0.2, Math.min(0.2, dy * 0.028));
+      f.tilt = (f.tilt || 0) + (tgt - (f.tilt || 0)) * 0.12;
+      c.rotate(f.tilt * f.dir); // weiche Neigung beim Auf-/Abtauchen
       const ph = f.wob || 0, wob = Math.sin(ph);
       let bw=s, bh=s*0.6;
       if (f.shape==="rund"){bw=s*0.9;bh=s*0.85;}
@@ -1090,8 +1093,14 @@
       c.beginPath(); c.moveTo(-bw*0.25,-bh*0.82);
       c.quadraticCurveTo(0,-bh-s*0.55, bw*0.4,-bh*0.5); c.closePath(); c.fill();
       // Körper mit Verlauf (dunkler Rücken, heller Bauch)
-      const grad = c.createLinearGradient(0,-bh,0,bh);
-      grad.addColorStop(0,dunkel); grad.addColorStop(0.52,f.color); grad.addColorStop(1,hell);
+      let grad;
+      if (c === ctx){
+        const key = f.color + "|" + bw.toFixed(1) + "|" + bh.toFixed(1);
+        if (f._gradKey !== key){ grad = c.createLinearGradient(0,-bh,0,bh);
+          grad.addColorStop(0,dunkel); grad.addColorStop(0.52,f.color); grad.addColorStop(1,hell);
+          f._grad = grad; f._gradKey = key; } else grad = f._grad;
+      } else { grad = c.createLinearGradient(0,-bh,0,bh);
+        grad.addColorStop(0,dunkel); grad.addColorStop(0.52,f.color); grad.addColorStop(1,hell); }
       c.fillStyle = grad; koerperPfad(c,bw,bh); c.fill();
       // Schuppen + Glanz (auf den Körper geclippt)
       c.save(); koerperPfad(c,bw,bh); c.clip();
@@ -1362,11 +1371,18 @@
       aquariumLaeuft = true;
       nachtF = nachtFaktor();
       const t = performance.now()/1000;
-      // Wasser-Tiefe nach Tageszeit
+      // Wasser-Tiefe nach Tageszeit (Verläufe werden gecacht -> flüssiger)
       const wf = wasserFarben(); const L = wf.licht;
-      const g = ctx.createLinearGradient(0,0,0,H);
-      g.addColorStop(0, rgb(wf.top)); g.addColorStop(0.55, rgb(mix(wf.top,wf.bot,0.62))); g.addColorStop(1, rgb(wf.bot));
-      ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+      if (gCacheH !== H){
+        gVignette = ctx.createRadialGradient(W/2,H*0.42,Math.min(W,H)*0.28, W/2,H*0.5,Math.max(W,H)*0.72);
+        gVignette.addColorStop(0,"rgba(0,0,0,0)"); gVignette.addColorStop(1,"rgba(1,12,22,.42)");
+        gSand = ctx.createLinearGradient(0,SAND()-12,0,H); gSand.addColorStop(0,"rgba(4,29,43,0)"); gSand.addColorStop(1,"rgba(4,20,31,.45)");
+        gCacheH = H; gWasserSek = -1;
+      }
+      const sek = Math.floor(t);
+      if (sek !== gWasserSek){ gWasser = ctx.createLinearGradient(0,0,0,H);
+        gWasser.addColorStop(0, rgb(wf.top)); gWasser.addColorStop(0.55, rgb(mix(wf.top,wf.bot,0.62))); gWasser.addColorStop(1, rgb(wf.bot)); gWasserSek = sek; }
+      ctx.fillStyle = gWasser; ctx.fillRect(0,0,W,H);
       // Wasseroberfläche oben (Lichtband + Kräuseln)
       const surfH = 50;
       const tg = ctx.createLinearGradient(0,0,0,surfH);
@@ -1378,8 +1394,8 @@
         ctx.restore(); }
       // Lichtstrahlen (weich wandernd, additiv, Tageslicht-Farbe)
       ctx.save(); ctx.globalCompositeOperation="lighter";
-      for (let i=0;i<5;i++){
-        const base=(W/5)*i + Math.sin(t*0.08+i*1.3)*45 + 30;
+      for (let i=0;i<4;i++){
+        const base=(W/4)*i + Math.sin(t*0.08+i*1.3)*45 + 30;
         const br=80+Math.sin(t*0.2+i*1.7)*34;
         const a=Math.max(0,(0.06+0.03*Math.sin(t*0.5+i))*(1-nachtF));
         if (a<=0) continue;
@@ -1389,8 +1405,8 @@
         ctx.moveTo(base,0); ctx.lineTo(base+br,0); ctx.lineTo(base+br+180,H); ctx.lineTo(base+160,H); ctx.closePath(); ctx.fill();
       }
       // Licht-Schimmer über der Szene (weiche wandernde Lichtflecken)
-      for (let i=0;i<7;i++){ const a=0.026*(1-nachtF); if (a<=0) break;
-        const cx=(i+0.5)*W/7 + Math.sin(t*0.3+i)*60, cy=H*0.16 + ((i*2)%5)*H*0.14 + Math.cos(t*0.25+i)*40, rad=110+40*Math.sin(t*0.5+i);
+      for (let i=0;i<5;i++){ const a=0.026*(1-nachtF); if (a<=0) break;
+        const cx=(i+0.5)*W/5 + Math.sin(t*0.3+i)*60, cy=H*0.16 + ((i*2)%5)*H*0.14 + Math.cos(t*0.25+i)*40, rad=110+40*Math.sin(t*0.5+i);
         const rg=ctx.createRadialGradient(cx,cy,0,cx,cy,rad); rg.addColorStop(0, rgba(L,a)); rg.addColorStop(1, rgba(L,0));
         ctx.fillStyle=rg; ctx.fillRect(cx-rad,cy-rad,rad*2,rad*2); }
       ctx.restore();
@@ -1407,8 +1423,7 @@
       // Sand
       ctx.fillStyle="#e2ca93"; ctx.beginPath(); ctx.moveTo(0,H); ctx.lineTo(0,SAND());
       for (let x=0;x<=W;x+=40) ctx.lineTo(x, SAND()+Math.sin(x/90)*8); ctx.lineTo(W,H); ctx.closePath(); ctx.fill();
-      const sg=ctx.createLinearGradient(0,SAND()-12,0,H); sg.addColorStop(0,"rgba(4,29,43,0)"); sg.addColorStop(1,"rgba(4,20,31,.45)");
-      ctx.fillStyle=sg; ctx.fillRect(0,SAND()-12,W,H-SAND()+12);
+      ctx.fillStyle=gSand; ctx.fillRect(0,SAND()-12,W,H-SAND()+12);
       // Licht-Flirren (Kaustik) auf dem Boden
       if (nachtF < 0.98) { ctx.save(); ctx.globalCompositeOperation="lighter"; ctx.globalAlpha=0.4*(1-nachtF);
         ctx.strokeStyle="rgba(200,240,255,.6)"; ctx.lineWidth=2;
@@ -1476,9 +1491,7 @@
         ctx.globalAlpha=0.3; ctx.beginPath(); ctx.arc(b.x-b.r*0.3,b.y-b.r*0.3,b.r*0.35,0,6.2832); ctx.stroke(); }
       ctx.restore();
       // Vignette (Tiefe)
-      const vg=ctx.createRadialGradient(W/2,H*0.42,Math.min(W,H)*0.28, W/2,H*0.5,Math.max(W,H)*0.72);
-      vg.addColorStop(0,"rgba(0,0,0,0)"); vg.addColorStop(1,"rgba(1,12,22,.42)");
-      ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
+      ctx.fillStyle=gVignette; ctx.fillRect(0,0,W,H);
       // Nacht-Schleier
       if (nachtF > 0.01) { ctx.fillStyle = "rgba(4,14,26," + (0.55*nachtF).toFixed(3) + ")"; ctx.fillRect(0,0,W,H); }
       if (!calOffen && !istPortrait()) requestAnimationFrame(frame); else aquariumLaeuft = false;
