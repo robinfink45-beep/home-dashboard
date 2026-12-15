@@ -291,8 +291,11 @@
       </div>
       <label>Wer?</label>
       <select id="e_who"><option>Zusammen</option><option>Robin</option><option>Merle</option></select>
+      <div id="apHinweis" style="display:none; font-size:13px; color:var(--muted); margin-top:8px;">Apple-Termin – Änderungen gelten nur hier am Dashboard, nicht in Apple.</div>
       <div class="actions">
         <button class="btn-cancel" id="e_cancel">Abbrechen</button>
+        <button class="btn-cancel" id="e_hide" style="display:none">Ausblenden</button>
+        <button class="btn-cancel" id="e_reset" style="display:none">Zurücksetzen</button>
         <button class="btn-save" id="e_save">Speichern</button>
       </div>
     </div>
@@ -375,19 +378,31 @@
     }
 
     // ===================== TERMINE =====================
-    let DBE = [], APE = [];
+    let DBE = [], APE = [], OVR = {};
+    function apKey(a){ return a.uid ? ("u|"+(a.cal||"")+"|"+a.uid+"|"+a.date) : ("t|"+(a.cal||"")+"|"+a.date+"|"+(a.time||"")+"|"+a.title); }
     const SHIFT_ZEIT = { "Früh": "06:00", "Spät": "13:00", "Nacht": "22:00", "Tag": "06:30" };
     function isoPlus(n) { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); }
     function itemsFor(iso) {
       const a = DBE.filter(t => (t.date || "").slice(0,10) === iso)
         .map(t => ({ date: iso, time: t.time ? t.time.slice(0,5) : null, title: t.title, who: t.who || "", id: t.id }));
       const b = APE.filter(e => e.date === iso)
-        .map(e => ({ date: iso, time: e.allDay ? null : (e.time || null), title: e.title, who: e.cal || "Apple", apple: true, allDay: e.allDay }));
+        .map(e => ({ date: iso, time: e.allDay ? null : (e.time || null), title: e.title, who: e.cal || "Apple", apple: true, allDay: e.allDay, _key: e._key, _ovr: e._ovr }));
       return [...a, ...b].sort((x, y) => (x.time || "").localeCompare(y.time || "") || x.title.localeCompare(y.title));
     }
     async function ladeTermine() {
       try { const r = await fetch("/api/events"); if (r.ok) DBE = await r.json(); } catch (e) {}
-      try { const r = await fetch("/api/ical"); if (r.ok) APE = await r.json(); } catch (e) {}
+      let roh = [];
+      try { const r = await fetch("/api/ical"); if (r.ok) roh = await r.json(); } catch (e) {}
+      try { const r = await fetch("/api/overrides"); if (r.ok){ OVR = {}; for (const o of await r.json()) OVR[o.k] = o; } } catch (e) {}
+      // Dashboard-Anpassungen an Apple-Terminen anwenden (ausblenden / ändern)
+      APE = [];
+      for (const a of roh){ const k = apKey(a); a._key = k; const o = OVR[k];
+        if (o){ if (o.action === "hide") continue; a._ovr = true;
+          if (o.title) a.title = o.title;
+          if (o.date) a.date = o.date;
+          if (o.time) { a.time = o.time; a.allDay = false; } }
+        APE.push(a);
+      }
       renderPanel();
       if (calOffen) renderKalender();
       if (istPortrait()) renderMobil();
@@ -406,7 +421,7 @@
           if (!confirm("Termin löschen?")) return;
           await fetch("/api/events?id=" + t.id, { method: "DELETE" }); ladeTermine();
         };
-      }
+      } else { const b = li.querySelector(".body"); b.style.cursor = "pointer"; b.onclick = () => openEditApple(t); }
       return li;
     }
     function renderPanel() {
@@ -439,8 +454,14 @@
     // Termin-Formular
     const evOverlay = document.getElementById("evOverlay");
     let editId = null;
+    let apKeyAktuell = null;
+    function apUI(on, hasOvr){
+      document.getElementById("apHinweis").style.display = on ? "block" : "none";
+      document.getElementById("e_hide").style.display = on ? "inline-block" : "none";
+      document.getElementById("e_reset").style.display = (on && hasOvr) ? "inline-block" : "none";
+    }
     function openAdd(iso) {
-      editId = null;
+      editId = null; apKeyAktuell = null; apUI(false);
       document.getElementById("evTitle").textContent = "Neuer Termin";
       document.getElementById("e_date").value = iso || heuteISO();
       document.getElementById("e_title").value = ""; document.getElementById("e_time").value = "";
@@ -449,8 +470,18 @@
       if (calOffen) calAutoReset();
     }
     document.getElementById("addEvent").onclick = () => openAdd(heuteISO());
+    function openEditApple(it) {
+      editId = null; apKeyAktuell = it._key;
+      document.getElementById("evTitle").textContent = "Apple-Termin anpassen";
+      document.getElementById("e_title").value = it.title || "";
+      document.getElementById("e_date").value = it.date || heuteISO();
+      document.getElementById("e_time").value = it.time || "";
+      apUI(true, it._ovr);
+      evOverlay.classList.add("show");
+      if (calOffen) calAutoReset();
+    }
     function openEdit(it) {
-      editId = it.id;
+      editId = it.id; apKeyAktuell = null; apUI(false);
       document.getElementById("evTitle").textContent = "Termin bearbeiten";
       document.getElementById("e_title").value = it.title || "";
       document.getElementById("e_date").value = it.date || heuteISO();
@@ -459,8 +490,26 @@
       evOverlay.classList.add("show"); document.getElementById("e_title").focus();
       if (calOffen) calAutoReset();
     }
-    document.getElementById("e_cancel").onclick = () => { editId = null; evOverlay.classList.remove("show"); };
+    document.getElementById("e_cancel").onclick = () => { editId = null; apKeyAktuell = null; evOverlay.classList.remove("show"); };
+    document.getElementById("e_hide").onclick = async () => {
+      if (!apKeyAktuell) return;
+      await fetch("/api/overrides", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ k: apKeyAktuell, action:"hide" }) }).catch(()=>{});
+      apKeyAktuell = null; evOverlay.classList.remove("show"); ladeTermine();
+    };
+    document.getElementById("e_reset").onclick = async () => {
+      if (!apKeyAktuell) return;
+      await fetch("/api/overrides?k=" + encodeURIComponent(apKeyAktuell), { method:"DELETE" }).catch(()=>{});
+      apKeyAktuell = null; evOverlay.classList.remove("show"); ladeTermine();
+    };
     document.getElementById("e_save").onclick = async () => {
+      if (apKeyAktuell) {
+        const ovr = { k: apKeyAktuell, action: "edit",
+          title: document.getElementById("e_title").value.trim() || null,
+          date: document.getElementById("e_date").value || null,
+          time: document.getElementById("e_time").value || null };
+        await fetch("/api/overrides", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(ovr) }).catch(()=>{});
+        apKeyAktuell = null; evOverlay.classList.remove("show"); ladeTermine(); return;
+      }
       const body = { title: document.getElementById("e_title").value.trim(), date: document.getElementById("e_date").value,
         time: document.getElementById("e_time").value || null, who: document.getElementById("e_who").value };
       if (!body.title || !body.date) { alert("Bitte Was? und Datum angeben."); return; }
@@ -536,8 +585,8 @@
           evs.slice(0, max).forEach(t => { const e = document.createElement("div"); e.className = "ev";
             e.innerHTML = '<span class="d" style="background:' + (t.apple ? "#4aa8ff" : "#45c17a") + '"></span>';
             e.appendChild(document.createTextNode((t.time ? t.time + " " : "") + t.title));
-            e.onclick = (ev) => { ev.stopPropagation(); if (!t.apple) openEdit(t); };
-            if (!t.apple) e.style.cursor = "pointer";
+            e.onclick = (ev) => { ev.stopPropagation(); if (t.apple) openEditApple(t); else openEdit(t); };
+            e.style.cursor = "pointer";
             cell.appendChild(e); });
           if (evs.length > max) { const m = document.createElement("div"); m.className = "more"; m.textContent = "+" + (evs.length - max) + " mehr"; cell.appendChild(m); }
           cell.style.cursor = "pointer"; cell.onclick = () => openTag(iso);
@@ -559,8 +608,8 @@
           evs.forEach(t => { const e = document.createElement("div"); e.className = "we";
             e.innerHTML = '<span class="t">' + (t.time || "•") + "</span>";
             e.appendChild(document.createTextNode(t.title));
-            e.onclick = (ev) => { ev.stopPropagation(); if (!t.apple) openEdit(t); };
-            if (!t.apple) e.style.cursor = "pointer";
+            e.onclick = (ev) => { ev.stopPropagation(); if (t.apple) openEditApple(t); else openEdit(t); };
+            e.style.cursor = "pointer";
             col.appendChild(e); });
           col.style.cursor = "pointer"; col.onclick = () => openTag(iso);
           wk.appendChild(col);
@@ -593,7 +642,7 @@
       const row = document.createElement("div"); row.className = "m-ev";
       const z = document.createElement("div"); z.className = "zeit" + (t.time ? "" : " allday"); z.textContent = t.time || "ganztägig"; row.appendChild(z);
       const ti = document.createElement("div"); ti.className = "titel"; ti.textContent = t.title; row.appendChild(ti);
-      if (t.apple){ const s = document.createElement("div"); s.className = "src"; s.textContent = "🍎"; row.appendChild(s); }
+      if (t.apple){ const s = document.createElement("div"); s.className = "src"; s.textContent = "🍎"; row.appendChild(s); row.style.cursor = "pointer"; row.onclick = () => openEditApple(t); }
       else { const w = document.createElement("div"); w.className = "who"; w.textContent = "✎"; row.appendChild(w); row.onclick = () => openEdit(t); }
       return row;
     }

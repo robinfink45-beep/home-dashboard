@@ -168,7 +168,7 @@ function sammle(events, cal, winStart, winEnd, out) {
     const push = (y, m, d) => {
       const cc = ci(y, m, d);
       if (cc < winStart || cc > winEnd) return;
-      out.push({ date: y + "-" + pad(m) + "-" + pad(d), time: base.allDay ? null : timeStr, allDay: !!base.allDay, title: titel, cal });
+      out.push({ date: y + "-" + pad(m) + "-" + pad(d), time: base.allDay ? null : timeStr, allDay: !!base.allDay, title: titel, cal, uid: ev.uid || null });
     };
 
     if (ev.recId) { // einzelne uebersteuerte Instanz
