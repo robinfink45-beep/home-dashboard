@@ -156,7 +156,7 @@ function expand(base, R, winStart, winEnd) {
   return res;
 }
 
-function sammle(events, cal, winStart, winEnd, out) {
+function sammle(events, cal, wer, winStart, winEnd, out) {
   const overridden = new Set(); // uid|ymd -> uebersteuert
   for (const ev of events) if (ev.recId && ev.uid) overridden.add(ev.uid + "|" + ci(ev.recId.y, ev.recId.m, ev.recId.d));
 
@@ -168,7 +168,7 @@ function sammle(events, cal, winStart, winEnd, out) {
     const push = (y, m, d) => {
       const cc = ci(y, m, d);
       if (cc < winStart || cc > winEnd) return;
-      out.push({ date: y + "-" + pad(m) + "-" + pad(d), time: base.allDay ? null : timeStr, allDay: !!base.allDay, title: titel, cal, uid: ev.uid || null });
+      out.push({ date: y + "-" + pad(m) + "-" + pad(d), time: base.allDay ? null : timeStr, allDay: !!base.allDay, title: titel, cal, wer, uid: ev.uid || null });
     };
 
     if (ev.recId) { // einzelne uebersteuerte Instanz
@@ -221,7 +221,9 @@ export default async function handler(req, res) {
         f.bytes = text.length;
         const events = parseICS(text);
         f.vevents = events.length;
-        sammle(events, calName(text, "Apple"), winStart, winEnd, out);
+        const name = calName(text, "Apple");
+        const wer = /zuhause/i.test(name) ? "Zusammen" : (f.host.indexOf("p65") === 0 ? "Merle" : "Robin");
+        sammle(events, name, wer, winStart, winEnd, out);
       } catch (e) { f.err = String((e && e.message) || e); }
       diag.feeds.push(f);
     }));

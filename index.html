@@ -380,13 +380,15 @@
     // ===================== TERMINE =====================
     let DBE = [], APE = [], OVR = {};
     function apKey(a){ return a.uid ? ("u|"+(a.cal||"")+"|"+a.uid+"|"+a.date) : ("t|"+(a.cal||"")+"|"+a.date+"|"+(a.time||"")+"|"+a.title); }
+    function werColor(w){ return w==="Merle" ? "#c77dff" : w==="Robin" ? "#4aa8ff" : w==="Zusammen" ? "#45c17a" : "#9aa0a6"; }
+    function werPunkt(w, px){ const s=px||8; return '<span style="display:inline-block;width:'+s+'px;height:'+s+'px;border-radius:50%;margin-right:5px;vertical-align:middle;background:'+werColor(w)+'"></span>'; }
     const SHIFT_ZEIT = { "Früh": "06:00", "Spät": "13:00", "Nacht": "22:00", "Tag": "06:30" };
     function isoPlus(n) { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); }
     function itemsFor(iso) {
       const a = DBE.filter(t => (t.date || "").slice(0,10) === iso)
-        .map(t => ({ date: iso, time: t.time ? t.time.slice(0,5) : null, title: t.title, who: t.who || "", id: t.id }));
+        .map(t => ({ date: iso, time: t.time ? t.time.slice(0,5) : null, title: t.title, who: t.who || "", wer: t.who || "", id: t.id }));
       const b = APE.filter(e => e.date === iso)
-        .map(e => ({ date: iso, time: e.allDay ? null : (e.time || null), title: e.title, who: e.cal || "Apple", apple: true, allDay: e.allDay, _key: e._key, _ovr: e._ovr }));
+        .map(e => ({ date: iso, time: e.allDay ? null : (e.time || null), title: e.title, who: e.cal || "Apple", wer: e.wer || "", apple: true, allDay: e.allDay, _key: e._key, _ovr: e._ovr }));
       return [...a, ...b].sort((x, y) => (x.time || "").localeCompare(y.time || "") || x.title.localeCompare(y.title));
     }
     async function ladeTermine() {
@@ -414,7 +416,7 @@
       const ende = t.apple ? '<span class="src" title="aus Apple Kalender">🍎</span>' : '<span class="del">×</span>';
       li.innerHTML = zeit + '<div class="body"><div class="title"></div><div class="who"></div></div>' + ende;
       li.querySelector(".title").textContent = t.title;
-      li.querySelector(".who").textContent = t.who || "";
+      li.querySelector(".who").innerHTML = werPunkt(t.wer, 8) + (t.wer || "");
       if (!t.apple) {
         const b = li.querySelector(".body"); b.style.cursor = "pointer"; b.onclick = () => openEdit(t);
         li.querySelector(".del").onclick = async () => {
@@ -583,7 +585,7 @@
           tagDeko(iso, cell);
           const evs = itemsFor(iso); const max = 3;
           evs.slice(0, max).forEach(t => { const e = document.createElement("div"); e.className = "ev";
-            e.innerHTML = '<span class="d" style="background:' + (t.apple ? "#4aa8ff" : "#45c17a") + '"></span>';
+            e.innerHTML = '<span class="d" style="background:' + werColor(t.wer) + '"></span>';
             e.appendChild(document.createTextNode((t.time ? t.time + " " : "") + t.title));
             e.onclick = (ev) => { ev.stopPropagation(); if (t.apple) openEditApple(t); else openEdit(t); };
             e.style.cursor = "pointer";
@@ -606,7 +608,7 @@
           tagDeko(iso, col);
           const evs = itemsFor(iso);
           evs.forEach(t => { const e = document.createElement("div"); e.className = "we";
-            e.innerHTML = '<span class="t">' + (t.time || "•") + "</span>";
+            e.innerHTML = '<span class="d" style="display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:middle;background:' + werColor(t.wer) + '"></span><span class="t">' + (t.time || "•") + "</span>";
             e.appendChild(document.createTextNode(t.title));
             e.onclick = (ev) => { ev.stopPropagation(); if (t.apple) openEditApple(t); else openEdit(t); };
             e.style.cursor = "pointer";
@@ -618,9 +620,10 @@
       }
       const leg = document.getElementById("calLegend");
       leg.innerHTML =
-        '<span><span class="d" style="background:#45c17a"></span>eigener Termin</span>' +
-        '<span><span class="d" style="background:#4aa8ff"></span>Apple-Kalender</span>' +
-        '<span><span class="d" style="background:#f5a623"></span>Merle Schicht</span>' +
+        '<span><span class="d" style="background:#4aa8ff"></span>Robin</span>' +
+        '<span><span class="d" style="background:#c77dff"></span>Merle</span>' +
+        '<span><span class="d" style="background:#45c17a"></span>Zusammen</span>' +
+        '<span><span class="d" style="background:#f5a623"></span>Schicht</span>' +
         '<span><span class="d" style="background:#b5702f"></span>Müll</span>' +
         '<span style="margin-left:auto;opacity:.75">Tag antippen = hinzufügen · eigenen Termin antippen = ändern</span>';
     }
@@ -642,8 +645,11 @@
       const row = document.createElement("div"); row.className = "m-ev";
       const z = document.createElement("div"); z.className = "zeit" + (t.time ? "" : " allday"); z.textContent = t.time || "ganztägig"; row.appendChild(z);
       const ti = document.createElement("div"); ti.className = "titel"; ti.textContent = t.title; row.appendChild(ti);
-      if (t.apple){ const s = document.createElement("div"); s.className = "src"; s.textContent = "🍎"; row.appendChild(s); row.style.cursor = "pointer"; row.onclick = () => openEditApple(t); }
-      else { const w = document.createElement("div"); w.className = "who"; w.textContent = "✎"; row.appendChild(w); row.onclick = () => openEdit(t); }
+      const w = document.createElement("div"); w.className = "who";
+      w.innerHTML = werPunkt(t.wer, 9) + (t.wer || "") + (t.apple ? " 🍎" : "");
+      row.appendChild(w);
+      row.style.cursor = "pointer";
+      row.onclick = () => t.apple ? openEditApple(t) : openEdit(t);
       return row;
     }
     function renderAgenda(){
@@ -693,7 +699,7 @@
         const sh = schichtDaten && schichtDaten[iso], mu = muellDaten && muellDaten[iso], evs = itemsFor(iso);
         if (sh && SCHICHT_STIL[sh.label]){ const n = document.createElement("i"); n.style.background = SCHICHT_STIL[sh.label][1]; dots.appendChild(n); }
         if (mu && mu.length){ const n = document.createElement("i"); n.style.background = MUELL_FARBE[mu[0]] || "#888"; dots.appendChild(n); }
-        if (evs.length){ const n = document.createElement("i"); n.style.background = evs.some(e => !e.apple) ? "#45c17a" : "#4aa8ff"; dots.appendChild(n); }
+        if (evs.length){ const n = document.createElement("i"); n.style.background = werColor(evs[0].wer); dots.appendChild(n); }
         cell.appendChild(dots);
         cell.onclick = () => openTag(iso);
         grid.appendChild(cell);
