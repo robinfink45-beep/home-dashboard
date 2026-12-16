@@ -1166,6 +1166,21 @@
     }
     ladeFische(); setInterval(ladeFische, 30000);
 
+    // Körper als wellende Mittellinie (Wirbelsäulen-Welle) -> echtes Schlängeln
+    function fischKoerper(bw, bh, s, phase, beat) {
+      const xT=-bw*0.72, xH=bw, len=xH-xT, N=16, k=6.2832/(len*1.1), amp=s*0.14*beat;
+      const top=[], bot=[]; let tailY=0, tailSl=0;
+      for (let i=0;i<=N;i++){ const u=i/N, x=xT+len*u;
+        const prof=bh*Math.sin(Math.PI*Math.pow(u,0.7));
+        const yc=amp*Math.pow(1-u,1.3)*Math.sin(k*(x-xT)-phase);
+        top.push([x,yc-prof]); bot.push([x,yc+prof]);
+        if(i===0) tailY=yc; if(i===1) tailSl=yc-tailY;
+      }
+      return {top,bot,xT,tailY,tailSl};
+    }
+    function tracePfad(c,w){ c.beginPath(); c.moveTo(w.top[0][0],w.top[0][1]);
+      for(let i=1;i<w.top.length;i++) c.lineTo(w.top[i][0],w.top[i][1]);
+      for(let i=w.bot.length-1;i>=0;i--) c.lineTo(w.bot[i][0],w.bot[i][1]); c.closePath(); }
     function koerperPfad(c, bw, bh) {
       c.beginPath();
       c.moveTo(bw, 0);                                                      // Schnauze
@@ -1179,28 +1194,38 @@
       if (f.face == null) f.face = f.dir;
       if (c === ctx) f.face += (f.dir - f.face) * 0.15; // weiches Umdrehen statt Spiegeln
       const faceAbs = Math.abs(f.face) < 0.14 ? (f.face < 0 ? -0.14 : 0.14) : f.face;
-      const ph = f.wob || 0, wob = Math.sin(ph);
+      const ph = f.wob || 0;
+      const spd = Math.min(1.6, Math.abs(f.vx || 0.4));
+      const beat = 0.6 + 0.6*spd + ((f.burst && performance.now() < f.burst) ? 0.4 : 0);
       c.save(); c.translate(f.x, f.y); c.scale(faceAbs, 1); c.globalAlpha = alpha;
       const dy = (f.prevY != null) ? (f.y - f.prevY) : 0; f.prevY = f.y;
       const tgt = Math.max(-0.2, Math.min(0.2, dy * 0.028));
       f.tilt = (f.tilt || 0) + (tgt - (f.tilt || 0)) * 0.12;
-      c.rotate(f.tilt * (f.face < 0 ? -1 : 1) + Math.sin(ph) * 0.04); // Neigung + sanftes Schlängeln
+      c.rotate(f.tilt * (f.face < 0 ? -1 : 1)); // Neigung beim Auf-/Abtauchen (Schlängeln macht der Körper)
       let bw=s, bh=s*0.6;
       if (f.shape==="rund"){bw=s*0.9;bh=s*0.85;}
       else if (f.shape==="lang"){bw=s*1.5;bh=s*0.4;}
       else if (f.shape==="breit"){bw=s*0.85;bh=s*1.0;}
       else if (f.shape==="pfeil"){bw=s*1.35;bh=s*0.38;}
-      const dunkel = shade(f.color,-0.3), hell = shade(f.color,0.34), fin = shade(f.color,-0.1);
-      // Schwanzflosse – zwei Lappen, schlägt mit dem Körper
-      const tailLen = (f.shape==="lang" ? s*1.1 : s*0.85), sw = wob*s*0.35, bx = -bw*0.72;
-      c.fillStyle = fin;
-      c.beginPath(); c.moveTo(bx,0);
-      c.quadraticCurveTo(bx-tailLen*0.55, -s*0.12+sw, bx-tailLen, -s*0.55+sw);
-      c.quadraticCurveTo(bx-tailLen*0.5, sw, bx-tailLen, s*0.55+sw);
-      c.quadraticCurveTo(bx-tailLen*0.55, s*0.12+sw, bx,0); c.closePath(); c.fill();
-      // Rückenflosse
-      c.beginPath(); c.moveTo(-bw*0.25,-bh*0.82);
-      c.quadraticCurveTo(0,-bh-s*0.55, bw*0.4,-bh*0.5); c.closePath(); c.fill();
+      const dunkel = shade(f.color,-0.3), hell = shade(f.color,0.34), fin = shade(f.color,0.06);
+      const w = fischKoerper(bw, bh, s, ph, beat);
+      // --- Flossen hinter dem Körper (durchscheinend, mit Strahlen) ---
+      c.save(); c.globalAlpha = alpha*0.7;
+      const tx=w.xT, ty=w.tailY, tl=(f.shape==="lang"?s*1.05:s*0.82), sw=w.tailSl*2.4 + Math.sin(ph)*s*0.05;
+      c.fillStyle = fin; // Schwanzflosse
+      c.beginPath(); c.moveTo(tx,ty);
+      c.quadraticCurveTo(tx-tl*0.5, ty-s*0.1+sw, tx-tl, ty-s*0.5+sw*1.2);
+      c.quadraticCurveTo(tx-tl*0.55, ty+sw, tx-tl, ty+s*0.5+sw*1.2);
+      c.quadraticCurveTo(tx-tl*0.5, ty+s*0.1+sw, tx,ty); c.closePath(); c.fill();
+      c.strokeStyle="rgba(255,255,255,.18)"; c.lineWidth=Math.max(1,s*0.022);
+      for(let i=-2;i<=2;i++){ c.beginPath(); c.moveTo(tx,ty); c.lineTo(tx-tl, ty+i*s*0.2+sw*1.2); c.stroke(); }
+      c.fillStyle = fin; // Rückenflosse
+      c.beginPath(); c.moveTo(-bw*0.3,-bh*0.78); c.quadraticCurveTo(-bw*0.05,-bh-s*0.45, bw*0.35,-bh*0.5); c.lineTo(bw*0.05,-bh*0.7); c.closePath(); c.fill();
+      c.strokeStyle="rgba(255,255,255,.16)"; c.lineWidth=Math.max(1,s*0.02);
+      for(let i=0;i<4;i++){ const xx=-bw*0.2+i*bw*0.14; c.beginPath(); c.moveTo(xx,-bh*0.5); c.lineTo(xx-s*0.02,-bh-s*0.28+i*s*0.06); c.stroke(); }
+      c.fillStyle = fin; // Bauchflosse
+      c.beginPath(); c.moveTo(-bw*0.1,bh*0.68); c.quadraticCurveTo(-bw*0.2,bh+s*0.3, bw*0.1,bh*0.58); c.closePath(); c.fill();
+      c.restore();
       // Körper mit Verlauf (dunkler Rücken, heller Bauch)
       let grad;
       if (c === ctx){
@@ -1210,9 +1235,9 @@
           f._grad = grad; f._gradKey = key; } else grad = f._grad;
       } else { grad = c.createLinearGradient(0,-bh,0,bh);
         grad.addColorStop(0,dunkel); grad.addColorStop(0.52,f.color); grad.addColorStop(1,hell); }
-      c.fillStyle = grad; koerperPfad(c,bw,bh); c.fill();
+      c.fillStyle = grad; tracePfad(c,w); c.fill();
       // Schuppen + Glanz (auf den Körper geclippt)
-      c.save(); koerperPfad(c,bw,bh); c.clip();
+      c.save(); tracePfad(c,w); c.clip();
       c.strokeStyle = "rgba(0,0,0,.1)"; c.lineWidth = Math.max(1, s*0.03);
       for (let gx=-bw+s*0.1; gx<bw; gx+=s*0.3)
         for (let gy=-bh; gy<bh; gy+=s*0.24)
@@ -1240,6 +1265,11 @@
           for (let gx=-bw*0.5; gx<bw*0.75; gx+=s*0.34) for (let gy=-bh*0.55; gy<bh*0.6; gy+=s*0.32){ c.beginPath(); c.arc(gx,gy,s*0.075,0,6.2832); c.fill(); } }
       }
       c.fillStyle = "rgba(255,255,255,.16)"; c.beginPath(); c.ellipse(-s*0.1,-bh*0.5,bw*0.6,bh*0.3,0,0,6.2832); c.fill();
+      // Seitenlinie + Kiemendeckel (feine Details)
+      c.strokeStyle="rgba(0,0,0,.12)"; c.lineWidth=Math.max(1,s*0.02);
+      c.beginPath(); c.moveTo(bw*0.4,-bh*0.05); c.quadraticCurveTo(-bw*0.1,-bh*0.12,-bw*0.6,0); c.stroke();
+      c.strokeStyle="rgba(0,0,0,.16)"; c.lineWidth=Math.max(1,s*0.03);
+      c.beginPath(); c.moveTo(bw*0.44,-bh*0.5); c.quadraticCurveTo(bw*0.32,0,bw*0.44,bh*0.5); c.stroke();
       // Funkeln, wenn Licht auf den Fisch trifft
       c.globalAlpha = alpha * (0.12 + 0.16*Math.abs(Math.sin(performance.now()/650 + f.x*0.012)));
       c.fillStyle = "#eaffff"; c.beginPath(); c.arc(bw*0.2, -bh*0.5, s*0.13, 0, 6.2832); c.fill();
@@ -1253,11 +1283,15 @@
         c.fillStyle = "#fff"; c.beginPath(); c.ellipse(hx, hy, bh*0.52, bh*0.16, 0, 0, 6.2832); c.fill();
         c.fillStyle = "#d8352f"; c.beginPath(); c.moveTo(hx-bh*0.46, hy); c.quadraticCurveTo(hx+bh*0.1, hy-bh*1.35, hx+bh*0.52, hy-bh*0.2); c.closePath(); c.fill();
         c.fillStyle = "#fff"; c.beginPath(); c.arc(hx+bh*0.52, hy-bh*0.2, bh*0.17, 0, 6.2832); c.fill(); }
-      // Brustflosse (flattert)
-      const pf = 0.5+0.5*Math.sin(ph*1.4);
-      c.fillStyle = fin; c.save(); c.globalAlpha = alpha*0.85;
-      c.beginPath(); c.moveTo(bw*0.12, bh*0.15);
-      c.quadraticCurveTo(bw*0.02, bh*0.5+s*0.22*pf, bw*0.4, bh*0.5); c.closePath(); c.fill(); c.restore();
+      // Brustflosse (durchscheinend, fächert)
+      const pf = 0.5+0.5*Math.sin(ph*1.4+1);
+      c.save(); c.globalAlpha = alpha*0.6; c.fillStyle = fin;
+      c.beginPath(); c.moveTo(bw*0.1, bh*0.1);
+      c.quadraticCurveTo(bw*0.0, bh*0.5+s*0.28*pf, bw*0.44, bh*0.55);
+      c.quadraticCurveTo(bw*0.24, bh*0.3, bw*0.1, bh*0.1); c.closePath(); c.fill();
+      c.strokeStyle="rgba(255,255,255,.2)"; c.lineWidth=Math.max(1,s*0.02);
+      for(let i=0;i<3;i++){ c.beginPath(); c.moveTo(bw*0.12,bh*0.14); c.lineTo(bw*0.2+i*s*0.1, bh*0.5+s*0.18*pf); c.stroke(); }
+      c.restore();
       // Auge mit Glanzpunkt
       c.fillStyle="#fff"; c.beginPath(); c.arc(bw*0.55,-bh*0.2,s*0.14,0,6.2832); c.fill();
       c.fillStyle="#06283d"; c.beginPath(); c.arc(bw*0.58,-bh*0.2,s*0.07,0,6.2832); c.fill();
@@ -1387,7 +1421,7 @@
     const charOf = (f) => CHAR[f.charakter] || { speed: 1, action: 0.004 };
 
     function updateFisch(f, now) {
-      f.wob += 0.15; f.hunger = Math.min(1, (f.hunger || 0) + 0.000002);
+      f.wob += 0.1 + 0.12 * Math.min(1.6, Math.abs(f.vx || 0.5)); f.hunger = Math.min(1, (f.hunger || 0) + 0.000002);
       f.mouth = Math.max(0, (f.mouth || 0) - 0.05); // Maul schliesst langsam
       const c = charOf(f);
       const burst = (f.burst && now < f.burst) ? 1.9 : 1;
