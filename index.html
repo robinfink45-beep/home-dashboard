@@ -1168,15 +1168,17 @@
 
     // Körper als wellende Mittellinie (Wirbelsäulen-Welle) -> echtes Schlängeln
     function fischKoerper(bw, bh, s, phase, beat) {
-      const xT=-bw*0.72, xH=bw, len=xH-xT, N=16, k=6.2832/(len*1.1), amp=s*0.14*beat;
-      const top=[], bot=[]; let tailY=0, tailSl=0;
-      for (let i=0;i<=N;i++){ const u=i/N, x=xT+len*u;
-        const prof=bh*Math.sin(Math.PI*Math.pow(u,0.7));
-        const yc=amp*Math.pow(1-u,1.3)*Math.sin(k*(x-xT)-phase);
+      const xT=-bw*0.72, xH=bw, len=xH-xT, N=22;
+      const lambda=len*0.70, k=6.2832/lambda, amp=s*0.13*beat; // kuerzere Welle -> echtes S
+      const top=[], bot=[]; let tailY=0, tailY1=0;
+      for (let i=0;i<=N;i++){ const u=i/N, x=xT+len*u;        // u=0 Schwanz, u=1 Kopf
+        const prof=bh*Math.sin(Math.PI*Math.pow(u,1.25));      // dickste Stelle Richtung Kopf
+        const env=Math.pow(1-u,2.3);                           // Kopf steif, Schwanz biegt sich
+        const yc=amp*env*Math.sin(k*(len*u)-phase);            // laufende Welle Kopf -> Schwanz
         top.push([x,yc-prof]); bot.push([x,yc+prof]);
-        if(i===0) tailY=yc; if(i===1) tailSl=yc-tailY;
+        if(i===0) tailY=yc; if(i===1) tailY1=yc;
       }
-      return {top,bot,xT,tailY,tailSl};
+      return {top,bot,xT,tailY,tailSl:tailY-tailY1};
     }
     function tracePfad(c,w){ c.beginPath(); c.moveTo(w.top[0][0],w.top[0][1]);
       for(let i=1;i<w.top.length;i++) c.lineTo(w.top[i][0],w.top[i][1]);
@@ -1193,15 +1195,19 @@
       const s = 26*f.size*scl, alpha = 1;
       if (f.face == null) f.face = f.dir;
       if (c === ctx) f.face += (f.dir - f.face) * 0.15; // weiches Umdrehen statt Spiegeln
-      const faceAbs = Math.abs(f.face) < 0.14 ? (f.face < 0 ? -0.14 : 0.14) : f.face;
       const ph = f.wob || 0;
       const spd = Math.min(1.6, Math.abs(f.vx || 0.4));
       const beat = 0.6 + 0.6*spd + ((f.burst && performance.now() < f.burst) ? 0.4 : 0);
-      c.save(); c.translate(f.x, f.y); c.scale(faceAbs, 1); c.globalAlpha = alpha;
+      const fa = f.face, dirS = fa < 0 ? -1 : 1;
+      const turn = 1 - Math.min(1, Math.abs(fa)/0.55);   // 1 = dreht sich fast nach vorne
+      const xs = dirS * (0.34 + 0.66*Math.abs(fa));       // nie ganz flach -> wirkt rund
+      const ys = 1 + 0.12*turn;                           // beim Zudrehen leicht hoeher
       const dy = (f.prevY != null) ? (f.y - f.prevY) : 0; f.prevY = f.y;
       const tgt = Math.max(-0.2, Math.min(0.2, dy * 0.028));
       f.tilt = (f.tilt || 0) + (tgt - (f.tilt || 0)) * 0.12;
-      c.rotate(f.tilt * (f.face < 0 ? -1 : 1)); // Neigung beim Auf-/Abtauchen (Schlängeln macht der Körper)
+      c.save(); c.translate(f.x, f.y);
+      c.rotate(f.tilt * dirS + 0.20*turn*dirS);           // Banking in der Kurve -> 3D-Eindruck
+      c.scale(xs, ys); c.globalAlpha = alpha;
       let bw=s, bh=s*0.6;
       if (f.shape==="rund"){bw=s*0.9;bh=s*0.85;}
       else if (f.shape==="lang"){bw=s*1.5;bh=s*0.4;}
