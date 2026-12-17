@@ -1168,17 +1168,26 @@
 
     // Körper als wellende Mittellinie (Wirbelsäulen-Welle) -> echtes Schlängeln
     function fischKoerper(bw, bh, s, phase, beat) {
-      const xT=-bw*0.72, xH=bw, len=xH-xT, N=22;
-      const lambda=len*0.70, k=6.2832/lambda, amp=s*0.13*beat; // kuerzere Welle -> echtes S
-      const top=[], bot=[]; let tailY=0, tailY1=0;
-      for (let i=0;i<=N;i++){ const u=i/N, x=xT+len*u;        // u=0 Schwanz, u=1 Kopf
-        const prof=bh*Math.sin(Math.PI*Math.pow(u,1.25));      // dickste Stelle Richtung Kopf
-        const env=Math.pow(1-u,2.3);                           // Kopf steif, Schwanz biegt sich
-        const yc=amp*env*Math.sin(k*(len*u)-phase);            // laufende Welle Kopf -> Schwanz
-        top.push([x,yc-prof]); bot.push([x,yc+prof]);
-        if(i===0) tailY=yc; if(i===1) tailY1=yc;
+      const xT=-bw*0.72, xH=bw, len=xH-xT, N=24;
+      const lam=len*0.9, k=6.2832/lam, amp=s*0.11*beat;
+      // Wirbelsaeule: Mittellinie + Dicke (Radius) pro Punkt
+      const sp=[];
+      for (let i=0;i<=N;i++){ const u=i/N, x=xT+len*u;         // u=0 Schwanz, u=1 Kopf
+        const env=Math.pow(1-u,1.9);                           // Kopf steif, Schwanz biegt
+        const y=amp*env*Math.sin(k*(len*u)-phase);             // laufende Welle Kopf -> Schwanz
+        const r=bh*Math.sin(Math.PI*Math.pow(u,1.2));          // Koerperhoehe, dickste Stelle Richtung Kopf
+        sp.push({x,y,r,u});
       }
-      return {top,bot,xT,tailY,tailSl:tailY-tailY1};
+      // Umriss: Dicke SENKRECHT zur Biegung antragen (biegt sich wie ein echter Koerper)
+      const top=[], bot=[];
+      for (let i=0;i<sp.length;i++){ const p=sp[i];
+        const a=sp[Math.max(0,i-1)], b=sp[Math.min(sp.length-1,i+1)];
+        let tx=b.x-a.x, ty=b.y-a.y; const L=Math.hypot(tx,ty)||1; tx/=L; ty/=L;
+        const nx=-ty, ny=tx;                                   // Normale
+        top.push([p.x+nx*p.r, p.y+ny*p.r]);
+        bot.push([p.x-nx*p.r, p.y-ny*p.r]);
+      }
+      return {top,bot,spine:sp,xT,tailY:sp[0].y,tailSl:sp[1].y-sp[0].y};
     }
     function tracePfad(c,w){ c.beginPath(); c.moveTo(w.top[0][0],w.top[0][1]);
       for(let i=1;i<w.top.length;i++) c.lineTo(w.top[i][0],w.top[i][1]);
@@ -1270,7 +1279,12 @@
         else if (muster===2){ c.fillStyle="rgba(255,255,255,.24)";
           for (let gx=-bw*0.5; gx<bw*0.75; gx+=s*0.34) for (let gy=-bh*0.55; gy<bh*0.6; gy+=s*0.32){ c.beginPath(); c.arc(gx,gy,s*0.075,0,6.2832); c.fill(); } }
       }
-      c.fillStyle = "rgba(255,255,255,.16)"; c.beginPath(); c.ellipse(-s*0.1,-bh*0.5,bw*0.6,bh*0.3,0,0,6.2832); c.fill();
+      // 3D-Volumen: Glanzstreifen auf der oberen Flanke + Schatten am Bauch, folgen der Biegung
+      c.lineCap="round";
+      c.strokeStyle="rgba(255,255,255,.22)"; c.lineWidth=bh*0.55;
+      c.beginPath(); for(let i=0;i<w.spine.length;i++){ const p=w.spine[i]; i?c.lineTo(p.x,p.y-p.r*0.38):c.moveTo(p.x,p.y-p.r*0.38); } c.stroke();
+      c.strokeStyle="rgba(0,0,0,.15)"; c.lineWidth=bh*0.4;
+      c.beginPath(); for(let i=0;i<w.spine.length;i++){ const p=w.spine[i]; i?c.lineTo(p.x,p.y+p.r*0.55):c.moveTo(p.x,p.y+p.r*0.55); } c.stroke();
       // Seitenlinie + Kiemendeckel (feine Details)
       c.strokeStyle="rgba(0,0,0,.12)"; c.lineWidth=Math.max(1,s*0.02);
       c.beginPath(); c.moveTo(bw*0.4,-bh*0.05); c.quadraticCurveTo(-bw*0.1,-bh*0.12,-bw*0.6,0); c.stroke();
@@ -1280,9 +1294,10 @@
       c.globalAlpha = alpha * (0.12 + 0.16*Math.abs(Math.sin(performance.now()/650 + f.x*0.012)));
       c.fillStyle = "#eaffff"; c.beginPath(); c.arc(bw*0.2, -bh*0.5, s*0.13, 0, 6.2832); c.fill();
       c.globalAlpha = alpha;
-      // Lichtkante von oben (Rim-Light)
-      c.strokeStyle = "rgba(230,248,255,.5)"; c.lineWidth = Math.max(1, s*0.05);
-      c.beginPath(); c.ellipse(0,-bh*0.08,bw*0.92,bh*0.92,0,Math.PI,2*Math.PI); c.stroke();
+      // Lichtkante entlang des Rueckens (folgt der Biegung)
+      c.strokeStyle = "rgba(230,248,255,.5)"; c.lineWidth = Math.max(1, s*0.045);
+      c.beginPath(); c.moveTo(w.top[0][0],w.top[0][1]);
+      for(let i=1;i<w.top.length;i++) c.lineTo(w.top[i][0],w.top[i][1]); c.stroke();
       c.restore();
       // Weihnachtsmütze (ein Fisch trägt sie)
       if (f.xmas){ const hx = bw*0.3, hy = -bh*0.78;
