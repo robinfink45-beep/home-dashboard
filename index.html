@@ -1239,110 +1239,147 @@
       c.bezierCurveTo(-bw*0.25, bh, bw*0.55, bh*1.15, bw, 0);               // Bauch zurück zur Schnauze
       c.closePath();
     }
-    function zeichneFischAuf(c, f, scl) {
-      const s = 26*f.size*scl, alpha = 1;
-      if (f.face == null) f.face = f.dir;
-      if (c === ctx) f.face += (f.dir - f.face) * 0.12; // dreht sich durch die Frontansicht
-      const ph = f.wob || 0;
-      const spd = Math.min(1.6, Math.abs(f.vx || 0.4));
-      const beat = 0.55 + 0.6*spd + ((f.burst && performance.now() < f.burst) ? 0.4 : 0);
-      const fa = f.face, dirn = fa < 0 ? -1 : 1, faceMag = Math.min(1, Math.abs(fa));
-      const yaw = 0.34 + (1 - faceMag) * 1.08;   // 0.34 = leichter 3/4-Winkel, bis ~1.42 = Frontansicht beim Drehen
-      const cA = Math.cos(yaw), sA = Math.sin(yaw);
-      let bw=s, bh=s*0.6;
-      if (f.shape==="rund"){bw=s*0.9;bh=s*0.85;}
-      else if (f.shape==="lang"){bw=s*1.5;bh=s*0.4;}
-      else if (f.shape==="breit"){bw=s*0.85;bh=s*1.0;}
-      else if (f.shape==="pfeil"){bw=s*1.35;bh=s*0.38;}
-      const col=f.color, hell=shade(col,0.36), dunkel=shade(col,-0.34), fin=shade(col,0.08);
-      const xT=-0.72*bw, len=1.72*bw, k=6.2832/(len*0.95), ampL=bw*0.30*beat, segW=(len/22)*0.5;
-      // Pitch beim Auf-/Abtauchen
-      const dy = (f.prevY != null) ? (f.y - f.prevY) : 0; f.prevY = f.y;
-      const tgt = Math.max(-0.22, Math.min(0.22, dy * 0.03));
-      f.tilt = (f.tilt || 0) + (tgt - (f.tilt || 0)) * 0.12;
-      // Querschnitt-Scheiben entlang der Wirbelsaeule, per Yaw projiziert -> 3D-Rohr
-      const N=22, byU=[], discs=[];
-      for (let i=0;i<=N;i++){ const u=i/N, x=xT+len*u;
-        const ry=bh*Math.sin(Math.PI*Math.pow(u,1.2));
-        const rz=bw*0.17*Math.sin(Math.PI*Math.pow(u,0.9));
-        const env=Math.pow(1-u,1.7);
-        const wv=ampL*env*Math.sin(k*(len*u)-ph);     // seitliche Welle (zeigt sich im 3/4-Winkel als Schlagen)
-        const px=x*cA - wv*sA, d=x*sA + wv*cA;
-        const cx=dirn*px, hw=Math.max(1.1, rz*Math.abs(cA) + segW*sA);
-        const o={cx, cy:0, hw, hh:ry, d, u};
-        byU.push(o); discs.push(o);
+    // ===== Detaillierter Fisch: statischer Koerper als gecachte Sprite, Flossen animiert =====
+    function fishBody(sc, f, s, BL, BH) {
+      const col=f.color, art=f.art||"";
+      const prof=(u)=>BH*Math.sin(Math.PI*Math.pow(Math.max(0,Math.min(1,u*0.95+0.03)),0.70));
+      const X=(u)=>-BL+2*BL*u, TOP=(u)=>-prof(u)*0.96, BOT=(u)=>prof(u)*1.06;
+      const top=[], bot=[];
+      for(let i=0;i<=120;i++){const u=i/120; top.push([X(u),TOP(u)]); bot.push([X(u),BOT(u)]);}
+      const pathBody=()=>{ sc.beginPath(); sc.moveTo(top[0][0],top[0][1]);
+        for(let i=1;i<top.length;i++) sc.lineTo(top[i][0],top[i][1]);
+        for(let i=bot.length-1;i>=0;i--) sc.lineTo(bot[i][0],bot[i][1]); sc.closePath(); };
+      // Koerper-Verlauf (dunkler Ruecken, heller Bauch)
+      const g=sc.createLinearGradient(0,-BH,0,BH);
+      g.addColorStop(0,shade(col,-0.42)); g.addColorStop(0.5,col); g.addColorStop(1,shade(col,0.42));
+      pathBody(); sc.fillStyle=g; sc.fill();
+      sc.save(); pathBody(); sc.clip();
+      // Plastische Schuppen (Schattenkante unten + Glanz oben)
+      const rowh=Math.max(5,BH*0.26), r=rowh*0.98;
+      for(let y=-BH*0.95; y<BH*0.95; y+=rowh*0.82){
+        const off=(Math.round(y/rowh)%2)*r*0.5;
+        for(let x=-BL+off; x<BL; x+=r*1.5){
+          sc.strokeStyle="rgba(55,28,6,.26)"; sc.lineWidth=Math.max(1,s*0.018);
+          sc.beginPath(); sc.arc(x,y,r,0.3,Math.PI-0.3); sc.stroke();
+          sc.strokeStyle="rgba(255,236,206,.28)";
+          sc.beginPath(); sc.arc(x,y-r*0.1,r*0.94,Math.PI+0.3,2*Math.PI-0.3); sc.stroke();
+        }
       }
-      discs.sort((a,b)=>a.d-b.d);  // hinten zuerst, vorne zuletzt (Painter)
-      const head=byU[N], tail=byU[0], tail1=byU[1];
-      c.save(); c.translate(f.x, f.y); c.rotate(f.tilt); c.globalAlpha = alpha;
-      // --- Schwanzflosse (hinter dem Koerper, schlaegt mit der Welle) ---
-      let ttx=tail.cx-tail1.cx, tty=tail.cy-tail1.cy; const tL=Math.hypot(ttx,tty)||1; ttx/=tL; tty/=tL;
-      const px2=-tty, py2=ttx, fl=(f.shape==="lang"?s*1.0:s*0.82), tipx=tail.cx+ttx*fl, tipy=tail.cy+tty*fl, fh=bh*0.95;
-      c.save(); c.globalAlpha=alpha*0.62; c.fillStyle=fin;
-      c.beginPath(); c.moveTo(tail.cx,tail.cy);
-      c.lineTo(tipx+px2*fh, tipy+py2*fh);
-      c.quadraticCurveTo(tail.cx+ttx*fl*0.55, tail.cy, tipx-px2*fh, tipy-py2*fh);
-      c.closePath(); c.fill();
-      c.strokeStyle="rgba(255,255,255,.16)"; c.lineWidth=Math.max(1,s*0.02);
-      for(let i=-2;i<=2;i++){ c.beginPath(); c.moveTo(tail.cx,tail.cy); c.lineTo(tipx+px2*fh*i*0.5, tipy+py2*fh*i*0.5); c.stroke(); }
-      c.restore();
-      // --- Rueckenflosse (Segel ueber der Koerpermitte) ---
-      const dA=byU[7], dB=byU[14];
-      c.save(); c.globalAlpha=alpha*0.5; c.fillStyle=fin;
-      c.beginPath(); c.moveTo(dA.cx, dA.cy-dA.hh);
-      c.quadraticCurveTo((dA.cx+dB.cx)/2, Math.min(dA.cy-dA.hh,dB.cy-dB.hh)-bh*0.75, dB.cx, dB.cy-dB.hh);
-      c.lineTo(dB.cx, dB.cy-dB.hh*0.4); c.lineTo(dA.cx, dA.cy-dA.hh*0.4); c.closePath(); c.fill();
-      c.restore();
-      // --- Koerper als schattierte Scheiben (rundes Volumen) ---
-      for (const o of discs){
-        const ld = Math.max(-1, Math.min(1, o.d/(bw*0.9)));        // naeher = heller
-        let base = shade(col, -0.06 + 0.16*ld - 0.12*(1-o.u));      // Schwanz etwas dunkler
-        if (f.art==="clown" && (o.u<0.22 || (o.u>0.42&&o.u<0.56) || o.u>0.82)) base="#f6f6f6";
-        else if (f.art==="kaiser" && (Math.floor(o.u*9)%2===0)) base=shade(col,-0.22);
-        c.fillStyle=base;
-        c.beginPath(); c.ellipse(o.cx,o.cy,o.hw,o.hh,0,0,6.2832); c.fill();
-        c.globalAlpha=alpha*0.5; c.fillStyle=hell;   // Glanz oben-seitlich -> Rundung
-        c.beginPath(); c.ellipse(o.cx-o.hw*0.3, o.cy-o.hh*0.42, o.hw*0.55, o.hh*0.5, 0,0,6.2832); c.fill();
-        c.globalAlpha=alpha;
+      // Art-typische Zeichnung
+      const poly=(a,st)=>{sc.beginPath();sc.moveTo(a[0][0],a[0][1]);for(let i=1;i<a.length;i++)sc.lineTo(a[i][0],a[i][1]);sc.closePath();sc.fillStyle=st;sc.fill();};
+      if(art==="clown"){
+        const band=(cu,wu,bow)=>{ const pts=(k)=>{const a=[];for(let i=0;i<=24;i++){const tt=i/24,y=-BH*1.3+2.6*BH*tt,cv=bow*Math.sin(Math.PI*tt)*BL*0.1; a.push([X(cu)-BL*wu*k+cv,y]);}for(let i=24;i>=0;i--){const tt=i/24,y=-BH*1.3+2.6*BH*tt,cv=bow*Math.sin(Math.PI*tt)*BL*0.1; a.push([X(cu)+BL*wu*k+cv,y]);}return a;};
+          poly(pts(1.0),"#20160f"); poly(pts(0.64),"#f6f5f1"); };
+        band(0.26,0.15,1.0); band(0.55,0.125,-0.5); band(0.83,0.08,0.3);
+      } else if(art==="kaiser"){
+        sc.fillStyle=shade(col,-0.32); for(let u=0.16;u<0.9;u+=0.1) sc.fillRect(X(u)-s*0.035,-BH,s*0.07,BH*2);
+      } else if(art==="tang"){
+        sc.fillStyle="rgba(10,12,24,.5)"; sc.beginPath(); sc.moveTo(X(0.45),-BH); sc.lineTo(X(0.72),-BH); sc.lineTo(X(0.32),BH); sc.lineTo(X(0.12),BH); sc.closePath(); sc.fill();
+        sc.fillStyle="#f4c430"; sc.fillRect(X(0.86),-BH,BL*0.28,BH*2);
+      } else if(art==="neon"){
+        sc.fillStyle="#27c6ff"; sc.fillRect(-BL*0.6,-BH*0.12,BL*1.35,BH*0.26);
+        sc.fillStyle="#ff3b3b"; sc.fillRect(-BL*0.15,BH*0.02,BL*0.75,BH*0.2);
+      } else {
+        const m=(f.muster!==undefined)?f.muster:(f.muster=hashNum(f.id||f.name||"x")%3);
+        if(m===1){ sc.strokeStyle="rgba(0,0,0,.16)"; sc.lineWidth=Math.max(2,s*0.08);
+          for(let u=0.2;u<0.85;u+=0.12){ sc.beginPath(); sc.moveTo(X(u),-BH); sc.lineTo(X(u)-s*0.1,BH); sc.stroke(); } }
+        else if(m===2){ sc.fillStyle="rgba(255,255,255,.2)";
+          for(let u=0.2;u<0.85;u+=0.13) for(let yy=-BH*0.5;yy<BH*0.6;yy+=BH*0.4){ sc.beginPath(); sc.arc(X(u),yy,s*0.06,0,6.2832); sc.fill(); } }
       }
-      // Ruecken-Lichtkante (folgt der projizierten Oberlinie)
-      c.strokeStyle="rgba(230,248,255,.45)"; c.lineWidth=Math.max(1,s*0.04); c.lineJoin="round";
-      c.beginPath(); for(let i=0;i<byU.length;i++){ const o=byU[i]; i?c.lineTo(o.cx,o.cy-o.hh*0.92):c.moveTo(o.cx,o.cy-o.hh*0.92); } c.stroke();
-      // --- Brustflosse (vorne, durchscheinend) ---
-      const pf = 0.5+0.5*Math.sin(ph*1.4+1), pe=byU[16];
-      c.save(); c.globalAlpha=alpha*0.55; c.fillStyle=fin;
-      c.beginPath(); c.moveTo(pe.cx, pe.cy);
-      c.quadraticCurveTo(pe.cx-dirn*bw*0.1, pe.cy+bh*0.6+s*0.2*pf, pe.cx-dirn*bw*0.35, pe.cy+bh*0.5);
-      c.quadraticCurveTo(pe.cx-dirn*bw*0.1, pe.cy+bh*0.2, pe.cx, pe.cy); c.closePath(); c.fill();
-      c.restore();
-      // --- Augen (eins im 3/4, beide bei Frontansicht) ---
-      const eb=byU[18], ez=bw*0.15, eyY=eb.cy-bh*0.32, er=s*0.13;
-      for (const sgn of [1,-1]){
-        const exx=eb.cx - dirn*sgn*ez*sA;
-        const near = sgn*cA*dirn >= 0;
-        c.globalAlpha = near ? alpha : alpha*Math.min(0.85, sA*1.1);
-        c.fillStyle="#fff"; c.beginPath(); c.arc(exx, eyY, er, 0,6.2832); c.fill();
-        c.fillStyle="#06283d"; c.beginPath(); c.arc(exx+dirn*er*0.2, eyY, er*0.52, 0,6.2832); c.fill();
-        c.fillStyle="rgba(255,255,255,.95)"; c.beginPath(); c.arc(exx-dirn*er*0.25, eyY-er*0.3, er*0.22, 0,6.2832); c.fill();
-      }
-      c.globalAlpha=alpha;
-      // --- Mund an der Schnauze ---
-      const mo=f.mouth||0;
-      if (mo>0.3){ c.fillStyle="rgba(0,0,0,.5)"; c.beginPath(); c.ellipse(head.cx, head.cy+bh*0.18, s*0.09, s*0.05+s*0.08*mo, 0,0,6.2832); c.fill(); }
-      else { c.strokeStyle="rgba(0,0,0,.4)"; c.lineWidth=Math.max(1,s*0.04);
-        c.beginPath(); c.moveTo(head.cx-dirn*s*0.14, head.cy+bh*0.2); c.lineTo(head.cx, head.cy+bh*0.22); c.stroke(); }
-      // Weihnachtsmuetze
-      if (f.xmas){ const hx=head.cx-dirn*bw*0.1, hy=head.cy-bh*0.78;
-        c.fillStyle="#fff"; c.beginPath(); c.ellipse(hx,hy,bh*0.5,bh*0.16,0,0,6.2832); c.fill();
-        c.fillStyle="#d8352f"; c.beginPath(); c.moveTo(hx-bh*0.44,hy); c.quadraticCurveTo(hx+bh*0.1,hy-bh*1.3,hx+bh*0.5,hy-bh*0.2); c.closePath(); c.fill();
-        c.fillStyle="#fff"; c.beginPath(); c.arc(hx+bh*0.5,hy-bh*0.2,bh*0.16,0,6.2832); c.fill(); }
-      c.restore();
-      if (f.name && scl === 1) {
-        c.save(); c.globalAlpha=0.8; c.fillStyle="#cfe8ff"; c.font=(12+4*f.size)+"px -apple-system, sans-serif";
-        c.textAlign="center"; c.fillText((f.hunger>0.75?"🍽️ ":"")+f.name, f.x, f.y - s - 8); c.restore();
-      }
+      // Grossflaechige Schattierung + Bauchglanz
+      const sh=sc.createLinearGradient(0,-BH,0,BH);
+      sh.addColorStop(0,"rgba(0,0,0,.26)"); sh.addColorStop(0.42,"rgba(0,0,0,0)"); sh.addColorStop(1,"rgba(255,255,255,.14)");
+      pathBody(); sc.fillStyle=sh; sc.fill();
+      // Haut-Glanzstreifen obere Flanke
+      const sheen=sc.createLinearGradient(0,-BH*0.8,0,-BH*0.05);
+      sheen.addColorStop(0,"rgba(255,255,255,0)"); sheen.addColorStop(0.5,"rgba(255,255,255,.2)"); sheen.addColorStop(1,"rgba(255,255,255,0)");
+      sc.fillStyle=sheen; sc.fillRect(-BL,-BH*0.8,2*BL,BH*0.75);
+      sc.restore();
+      // Ruecken-Lichtkante
+      sc.strokeStyle="rgba(255,246,230,.5)"; sc.lineWidth=Math.max(1,s*0.03); sc.lineJoin="round";
+      sc.beginPath(); sc.moveTo(top[0][0],top[0][1]); for(let i=1;i<top.length;i++) sc.lineTo(top[i][0],top[i][1]); sc.stroke();
+      // Kiemendeckel
+      sc.strokeStyle="rgba(150,62,24,.45)"; sc.lineWidth=Math.max(1,s*0.028);
+      sc.beginPath(); sc.moveTo(X(0.3),TOP(0.3)+BH*0.2); sc.quadraticCurveTo(X(0.27),0,X(0.3),BOT(0.3)-BH*0.15); sc.stroke();
+      // Auge (mehrschichtig)
+      const ex=X(0.16), ey=-BH*0.12, er=Math.max(2,BH*0.24);
+      sc.fillStyle="#18110c"; sc.beginPath(); sc.arc(ex,ey,er*1.12,0,6.2832); sc.fill();
+      sc.fillStyle="#5c3418"; sc.beginPath(); sc.arc(ex,ey,er,0,6.2832); sc.fill();
+      sc.fillStyle="#3a2110"; sc.beginPath(); sc.arc(ex,ey,er*0.76,0,6.2832); sc.fill();
+      sc.fillStyle="#070505"; sc.beginPath(); sc.arc(ex,ey,er*0.46,0,6.2832); sc.fill();
+      sc.fillStyle="rgba(255,255,255,.95)"; sc.beginPath(); sc.arc(ex-er*0.32,ey-er*0.34,er*0.2,0,6.2832); sc.fill();
+      sc.fillStyle="rgba(255,255,255,.5)"; sc.beginPath(); sc.arc(ex+er*0.22,ey+er*0.2,er*0.1,0,6.2832); sc.fill();
+      // Mund + Nasenpunkt
+      sc.strokeStyle="rgba(90,40,20,.8)"; sc.lineWidth=Math.max(1,s*0.03);
+      sc.beginPath(); sc.moveTo(X(0.01),BH*0.1); sc.lineTo(X(0.09),BH*0.14); sc.stroke();
+      sc.fillStyle="rgba(120,55,25,.55)"; sc.beginPath(); sc.arc(X(0.11),-BH*0.02,Math.max(1,s*0.022),0,6.2832); sc.fill();
     }
 
+    function zeichneFischAuf(c, f, scl) {
+      const s=26*f.size*scl;
+      let BL=s*1.12, BH=s*0.6;
+      if(f.shape==="rund"){BL=s*0.95;BH=s*0.9;}
+      else if(f.shape==="lang"){BL=s*1.7;BH=s*0.42;}
+      else if(f.shape==="breit"){BL=s*1.0;BH=s*1.05;}
+      else if(f.shape==="pfeil"){BL=s*1.55;BH=s*0.4;}
+      if(f.face==null) f.face=f.dir;
+      if(c===ctx) f.face += (f.dir-f.face)*0.14;
+      const ph=f.wob||0, col=f.color, finc=shade(col,0.08), fdark=shade(col,-0.12);
+      const dy=(f.prevY!=null)?(f.y-f.prevY):0; f.prevY=f.y;
+      const tgt=Math.max(-0.2,Math.min(0.2,dy*0.03)); f.tilt=(f.tilt||0)+(tgt-(f.tilt||0))*0.12;
+      const fc=f.face, mag=Math.max(0.3,Math.min(1,Math.abs(fc))), xs=(fc>=0?-mag:mag);
+      // Sprite (statischer Koerper) cachen
+      const pad=Math.ceil(BH*0.95)+4, sprW=Math.ceil(2*BL+2*pad), sprH=Math.ceil(2*BH+2*pad);
+      const key=col+"|"+f.shape+"|"+Number(f.size).toFixed(2)+"|"+(f.art||"")+"|"+scl.toFixed(2)+"|"+(f.muster||0);
+      let spr=f._spr;
+      if(c!==ctx || !spr || f._sprKey!==key){
+        const oc=document.createElement("canvas"); oc.width=Math.max(1,sprW*DPR); oc.height=Math.max(1,sprH*DPR);
+        const oxx=oc.getContext("2d"); oxx.setTransform(DPR,0,0,DPR,0,0); oxx.translate(sprW/2,sprH/2);
+        fishBody(oxx,f,s,BL,BH);
+        spr={canvas:oc,w:sprW,h:sprH};
+        if(c===ctx){ f._spr=spr; f._sprKey=key; }
+      }
+      c.save(); c.translate(f.x,f.y); c.rotate((f.tilt||0)+Math.sin(ph)*0.02); c.scale(xs,1);
+      const xR=BL, sw=Math.sin(ph)*BH*0.42;
+      // Schwanzflosse (animiert)
+      c.save(); c.globalAlpha=0.92; c.fillStyle=finc;
+      c.beginPath(); c.moveTo(xR*0.95,-BH*0.14);
+      c.lineTo(xR*1.5,-BH*0.95+sw); c.quadraticCurveTo(xR*1.4,sw*0.3,xR*1.5,BH*0.95+sw);
+      c.lineTo(xR*0.95,BH*0.14); c.closePath(); c.fill();
+      c.strokeStyle=fdark; c.lineWidth=Math.max(1,s*0.02);
+      for(let i=-3;i<=3;i++){ c.beginPath(); c.moveTo(xR*0.97,i*BH*0.045); c.lineTo(xR*1.46,i*BH*0.26+sw); c.stroke(); }
+      c.restore();
+      // Rueckenflosse
+      c.save(); c.globalAlpha=0.9; c.fillStyle=finc; const dw=Math.sin(ph+1)*BH*0.06;
+      c.beginPath(); c.moveTo(-BL*0.5,-BH*0.74); c.quadraticCurveTo(-BL*0.05,-BH*1.45+dw,BL*0.55,-BH*0.68);
+      c.lineTo(BL*0.5,-BH*0.54); c.quadraticCurveTo(-BL*0.05,-BH*0.92,-BL*0.48,-BH*0.58); c.closePath(); c.fill();
+      c.strokeStyle=fdark; c.lineWidth=Math.max(1,s*0.015);
+      for(let i=0;i<6;i++){ const u=-BL*0.4+i*BL*0.17; c.beginPath(); c.moveTo(u,-BH*0.62); c.lineTo(u,-BH*(1.1-0.05*i)+dw); c.stroke(); }
+      c.restore();
+      // Afterflosse
+      c.save(); c.globalAlpha=0.9; c.fillStyle=finc;
+      c.beginPath(); c.moveTo(BL*0.05,BH*0.7); c.quadraticCurveTo(BL*0.45,BH*1.18,BL*0.6,BH*0.64);
+      c.lineTo(BL*0.5,BH*0.54); c.quadraticCurveTo(BL*0.2,BH*0.84,BL*0.05,BH*0.6); c.closePath(); c.fill(); c.restore();
+      // Bauchflosse
+      c.save(); c.globalAlpha=0.85; c.fillStyle=finc; const pw=Math.sin(ph*1.3)*BH*0.12;
+      c.beginPath(); c.moveTo(-BL*0.28,BH*0.58); c.quadraticCurveTo(-BL*0.34,BH*1.2+pw,-BL*0.04,BH*0.72); c.closePath(); c.fill(); c.restore();
+      // Koerper-Sprite
+      c.drawImage(spr.canvas, -spr.w/2, -spr.h/2, spr.w, spr.h);
+      // Brustflosse (vorne, durchscheinend, flattert)
+      c.save(); c.globalAlpha=0.5; c.fillStyle=finc; const pf=0.5+0.5*Math.sin(ph*1.4+1);
+      c.beginPath(); c.moveTo(-BL*0.08,BH*0.1); c.quadraticCurveTo(-BL*0.02,BH*0.72+s*0.14*pf,-BL*0.3,BH*0.28);
+      c.quadraticCurveTo(-BL*0.1,BH*0.24,-BL*0.08,BH*0.1); c.closePath(); c.fill(); c.restore();
+      // Fressmaul (offen)
+      const mo=f.mouth||0;
+      if(mo>0.3){ c.fillStyle="rgba(0,0,0,.5)"; c.beginPath(); c.ellipse(-BL*0.97,BH*0.12,s*0.07,s*0.045+s*0.07*mo,0,0,6.2832); c.fill(); }
+      // Weihnachtsmuetze
+      if(f.xmas){ const hx=-BL*0.08, hy=-BH*0.82;
+        c.fillStyle="#fff"; c.beginPath(); c.ellipse(hx,hy,BH*0.5,BH*0.16,0,0,6.2832); c.fill();
+        c.fillStyle="#d8352f"; c.beginPath(); c.moveTo(hx-BH*0.44,hy); c.quadraticCurveTo(hx-BH*0.1,hy-BH*1.3,hx-BH*0.5,hy-BH*0.2); c.closePath(); c.fill();
+        c.fillStyle="#fff"; c.beginPath(); c.arc(hx-BH*0.5,hy-BH*0.2,BH*0.16,0,6.2832); c.fill(); }
+      c.restore();
+      if(f.name && scl===1){ c.save(); c.globalAlpha=0.8; c.fillStyle="#cfe8ff"; c.font=(12+4*f.size)+"px -apple-system,sans-serif"; c.textAlign="center"; c.fillText((f.hunger>0.75?"🍽️ ":"")+f.name, f.x, f.y-BH*1.6-8); c.restore(); }
+    }
     // ---- Deko zeichnen ----
     function zeichneStein(x, s) { const b = SAND();
       const g = ctx.createRadialGradient(x - s*0.35, b - s*0.75, s*0.1, x, b - s*0.4, s*1.15);
