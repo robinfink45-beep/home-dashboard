@@ -800,20 +800,30 @@
     const cv = document.getElementById("tank"), ctx = cv.getContext("2d");
     const FOTO = true; const bgfoto = document.getElementById("bgfoto"); // Foto-Becken als Hintergrund
     const plantsHost = document.getElementById("plants");
-    // Schwankende Vordergrund-Pflanzen (Weg B): einzelne Bilder, je als eigene GPU-Ebene
+    // Schwankende Vordergrund-Pflanzen (Weg B): nach Tiefe gestaffelt, auf dem Beckenboden
     (function(){ if(!plantsHost) return;
-      const srcs=[{s:"pflanze0.png",lo:28,hi:44},{s:"pflanze1.png",lo:20,hi:30},{s:"pflanze2.png",lo:15,hi:23},{s:"pflanze3.png",lo:24,hi:38}];
-      const spots=[2,7,13,19,25, 75,81,87,93,97, 38,62, 50];
-      for(const lx of spots){
-        const t=srcs[Math.floor(Math.random()*srcs.length)];
-        let h=t.lo+Math.random()*(t.hi-t.lo);
-        if(lx>30 && lx<70) h*=0.6;               // Mitte niedriger -> Fische bleiben sichtbar
+      const rnd=(a,b)=>a+Math.random()*(b-a);
+      // Tiefen-Ebenen: hinten klein/hoeher/diesiger, vorne gross/tiefer/schaerfer
+      const T={ back:{h:[12,18], bot:[17,27], z:10, blur:0.9, br:0.84, sw:[0.8,1.5]},
+                mid: {h:[19,27], bot:[9,16],  z:20, blur:0.3, br:0.94, sw:[1.4,2.3]},
+                front:{h:[28,40],bot:[0,7],  z:30, blur:0,   br:1.0,  sw:[2.0,3.2]} };
+      // Komposition: dicht links & rechts, Mitte offener (wie im Zielbild), vorne/hinten versetzt
+      const comp=[
+        [4,"front",0],[11,"mid",2],[16,"front",1],[9,"back",3],[21,"back",0],[2,"mid",3],
+        [97,"front",0],[90,"mid",1],[84,"front",2],[93,"back",3],[78,"back",0],[99,"mid",2],
+        [39,"back",2],[58,"mid",3],[50,"back",0],[65,"back",1]
+      ];
+      const srcs=["pflanze0.png","pflanze1.png","pflanze2.png","pflanze3.png"];
+      comp.sort((a,b)=>T[a[1]].z-T[b[1]].z); // hinten zuerst ins DOM
+      for(const [lx,tier,si] of comp){ const c=T[tier];
         const pw=document.createElement("span"); pw.className="pw";
-        pw.style.left=lx+"%"; pw.style.height=h.toFixed(1)+"vh";
-        pw.style.setProperty("--a",(1.2+Math.random()*2.3).toFixed(2)+"deg");
-        pw.style.animationDuration=(5+Math.random()*4.5).toFixed(1)+"s";
-        pw.style.animationDelay=(-Math.random()*7).toFixed(1)+"s";
-        const img=document.createElement("img"); img.src=t.s; img.alt=""; img.loading="eager";
+        pw.style.left=lx+"%"; pw.style.bottom=rnd(c.bot[0],c.bot[1]).toFixed(1)+"vh";
+        pw.style.height=rnd(c.h[0],c.h[1]).toFixed(1)+"vh"; pw.style.zIndex=c.z;
+        pw.style.setProperty("--a",rnd(c.sw[0],c.sw[1]).toFixed(2)+"deg");
+        pw.style.animationDuration=rnd(5,9.5).toFixed(1)+"s";
+        pw.style.animationDelay=(-Math.random()*8).toFixed(1)+"s";
+        const img=document.createElement("img"); img.src=srcs[si]; img.alt=""; img.loading="eager";
+        img.style.filter="brightness("+c.br+") saturate(1.03)"+(c.blur?" blur("+c.blur+"px)":"");
         if(Math.random()<0.5) img.style.transform="scaleX(-1)";
         pw.appendChild(img); plantsHost.appendChild(pw);
       }
@@ -1762,6 +1772,14 @@
       if (FOTO){ ctx.clearRect(0,0,W,H);
         if (bgfoto) bgfoto.style.filter = "brightness(" + (1-0.5*nachtF).toFixed(2) + ") saturate(1.05)";
         if (plantsHost) plantsHost.style.filter = "brightness(" + (1-0.45*nachtF).toFixed(2) + ")";
+        // sanfte, wandernde Lichtstrahlen übers Foto -> die Szene lebt
+        if (nachtF < 0.9){ ctx.save(); ctx.globalCompositeOperation="lighter";
+          for (let i=0;i<3;i++){ const base=(W/3)*i + Math.sin(t*0.1+i*1.7)*70 + W*0.12;
+            const a=(0.05+0.025*Math.sin(t*0.4+i))*(1-nachtF); if(a<=0) continue;
+            const lg=ctx.createLinearGradient(base,0,base+170,H);
+            lg.addColorStop(0,"rgba(222,246,255,"+a.toFixed(3)+")"); lg.addColorStop(1,"rgba(222,246,255,0)");
+            ctx.fillStyle=lg; ctx.beginPath(); ctx.moveTo(base,0); ctx.lineTo(base+95,0); ctx.lineTo(base+240,H); ctx.lineTo(base+150,H); ctx.closePath(); ctx.fill(); }
+          ctx.restore(); }
       }
       else { ctx.fillStyle = gWasser; ctx.fillRect(0,0,W,H); }
       if (!FOTO) {
