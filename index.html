@@ -18,7 +18,8 @@
       -webkit-user-select: none; user-select: none; }
 
     /* Aquarium als Hintergrund */
-    #bgfoto { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: cover; z-index: 0; filter: url(#waterwobble); }
+    #bgfoto { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: cover; z-index: 0; transform: scale(1.03); will-change: transform; animation: bgdrift 16s ease-in-out infinite alternate; }
+    @keyframes bgdrift { from { transform: scale(1.03) translateY(0); } to { transform: scale(1.035) translateY(-0.8%); } }
     #tank { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; touch-action: none; }
     /* sanfte Abdunklung oben-links + rechts, damit Uhr/Termine lesbar sind */
     .shade { position: fixed; inset: 0; z-index: 1; pointer-events: none;
@@ -224,12 +225,6 @@
 </head>
 <body>
   <img id="bgfoto" src="becken.jpg" alt="">
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <filter id="waterwobble" x="-5%" y="-5%" width="110%" height="110%">
-      <feTurbulence id="wobbleTurb" type="fractalNoise" baseFrequency="0.010 0.014" numOctaves="2" seed="7" result="n"/>
-      <feDisplacementMap in="SourceGraphic" in2="n" scale="18" xChannelSelector="R" yChannelSelector="G"/>
-    </filter>
-  </svg>
   <canvas id="tank"></canvas>
   <div class="shade"></div>
 
@@ -1742,9 +1737,7 @@
       if (sek !== gWasserSek){ gWasser = ctx.createLinearGradient(0,0,0,H);
         gWasser.addColorStop(0, rgb(wf.top)); gWasser.addColorStop(0.55, rgb(mix(wf.top,wf.bot,0.62))); gWasser.addColorStop(1, rgb(wf.bot)); gWasserSek = sek; }
       if (FOTO){ ctx.clearRect(0,0,W,H);
-        if (bgfoto) bgfoto.style.filter = "url(#waterwobble) brightness(" + (1-0.5*nachtF).toFixed(2) + ") saturate(1.06)";
-        // Wasser-Wabern animieren (lebendige, wogende Pflanzen)
-        if (bgTurb && (Math.floor(t*30)%2===0)){ const bx=(0.011+0.0035*Math.sin(t*0.5)).toFixed(4), by=(0.014+0.0035*Math.cos(t*0.42)).toFixed(4); bgTurb.setAttribute("baseFrequency", bx+" "+by); }
+        if (bgfoto) bgfoto.style.filter = "brightness(" + (1-0.5*nachtF).toFixed(2) + ") saturate(1.05)";
       }
       else { ctx.fillStyle = gWasser; ctx.fillRect(0,0,W,H); }
       if (!FOTO) {
