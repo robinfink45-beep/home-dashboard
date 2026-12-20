@@ -871,13 +871,73 @@
     }
 
     let fische = [], futter = [], pflanzen = [], blasen = [], deko = [], schiff = null, hoehle = null, gaffUhr = false, gaffKal = false;
+    let bgpflanzen = [], carpet = [];
     function bauePflanzen() {
-      pflanzen = []; const n = Math.max(14, Math.floor(W/62));
-      for (let i=0;i<n;i++) pflanzen.push({ x:(W/n)*i+15+Math.random()*45, h:80+Math.random()*170,
-        farbe:["#2e8b57","#3cb371","#228b22","#5fa85f","#1f7a46","#6fbf73"][i%6], phase:Math.random()*6.28,
-        typ: Math.random()<0.4 ? "busch" : "strang", breite: 5+Math.random()*5 });
+      const typen=["band","busch","fieder","rosette","band","busch"];
+      const grun=["#2e8b57","#3cb371","#228b22","#1f7a46","#6fbf73","#4f9d5f"];
+      const rot=["#a83b2a","#c2502f","#8e2f46","#9c3b2f"];
+      pflanzen = []; const n = Math.max(16, Math.floor(W/52));
+      for (let i=0;i<n;i++){ const r=Math.random()<0.22;
+        pflanzen.push({ x:(W/n)*i+10+Math.random()*38, h:70+Math.random()*180,
+          typ:typen[Math.floor(Math.random()*typen.length)],
+          farbe:(r?rot:grun)[Math.floor(Math.random()*(r?rot.length:grun.length))],
+          phase:Math.random()*6.28, breite:4+Math.random()*5, blatt:6+Math.floor(Math.random()*6) }); }
+      bgpflanzen=[]; const m=Math.max(9, Math.floor(W/95));
+      for (let i=0;i<m;i++) bgpflanzen.push({ x:(W/m)*i+Math.random()*50, h:150+Math.random()*190, phase:Math.random()*6.28, breite:11+Math.random()*16 });
+      carpet=[]; const cN=Math.max(28, Math.floor(W/15));
+      for (let i=0;i<cN;i++) carpet.push({ x:(W/cN)*i+Math.random()*8, h:9+Math.random()*15, phase:Math.random()*6.28, hell:Math.random()<0.5 });
     }
     bauePflanzen(); addEventListener("resize", bauePflanzen);
+    // Farb-Helfer: Pflanzen nachts abdunkeln/bläuen
+    function hx(h){ h=h.replace('#',''); if(h.length===3)h=h.split('').map(c=>c+c).join(''); return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]; }
+    function mixHex(a,b,t){ const pa=hx(a),pb=hx(b); return "rgb("+Math.round(pa[0]+(pb[0]-pa[0])*t)+","+Math.round(pa[1]+(pb[1]-pa[1])*t)+","+Math.round(pa[2]+(pb[2]-pa[2])*t)+")"; }
+    function dusk(hexc){ return nachtF>0.01 ? mixHex(hexc,"#0a2238", nachtF*0.6) : hexc; }
+    function qp(x0,y0,x1,y1,x2,y2,tt){ const u=1-tt; return [u*u*x0+2*u*tt*x1+tt*tt*x2, u*u*y0+2*u*tt*y1+tt*tt*y2]; }
+    function zeichneBgPflanzen(t,stroem){ ctx.save(); ctx.lineCap="round";
+      const col=dusk("#17543f");
+      for(const p of bgpflanzen){ const sway=Math.sin(t*0.6+p.phase)*15*stroem;
+        ctx.strokeStyle=col; ctx.globalAlpha=0.4;
+        for(let k=-2;k<=2;k++){ ctx.lineWidth=p.breite*(1-Math.abs(k)*0.16);
+          const bx=p.x+k*p.breite*0.9, bh=p.h*(0.72+Math.abs(k)*0.05);
+          ctx.beginPath(); ctx.moveTo(bx,SAND()); ctx.quadraticCurveTo(bx+sway*0.6,SAND()-bh*0.55,bx+sway+k*5,SAND()-bh); ctx.stroke(); } }
+      ctx.restore(); }
+    function zeichnePflanze(p,t,stroem){ const b=SAND(), sway=Math.sin(t+p.phase)*20*stroem;
+      const col=dusk(p.farbe), cold=dusk(shade(p.farbe,-0.32)), coll=dusk(shade(p.farbe,0.22));
+      ctx.lineCap="round";
+      if(p.typ==="band"){
+        for(let k=-3;k<=3;k++){ const bx=p.x+k*4, bh=p.h*(0.58+(3-Math.abs(k))*0.08), sw=sway*(1-Math.abs(k)*0.1)+k*6;
+          ctx.strokeStyle=col; ctx.lineWidth=p.breite*0.62;
+          ctx.beginPath(); ctx.moveTo(bx,b); ctx.quadraticCurveTo(bx+sw*0.5,b-bh*0.5,bx+sw,b-bh); ctx.stroke();
+          ctx.strokeStyle=cold; ctx.lineWidth=p.breite*0.32;
+          ctx.beginPath(); ctx.moveTo(bx,b); ctx.quadraticCurveTo(bx+sw*0.4,b-bh*0.45,bx+sw*0.55,b-bh*0.45); ctx.stroke(); }
+      } else if(p.typ==="busch"){
+        const cx=p.x+sway*0.5, cy=b-p.h*0.5, tx=p.x+sway, ty=b-p.h;
+        ctx.strokeStyle=cold; ctx.lineWidth=p.breite*0.8;
+        ctx.beginPath(); ctx.moveTo(p.x,b); ctx.quadraticCurveTo(cx,cy,tx,ty); ctx.stroke();
+        for(let j=1;j<=p.blatt;j++){ const tt=j/(p.blatt+1), pt=qp(p.x,b,cx,cy,tx,ty,tt);
+          const side=(j%2)?1:-1, lsz=p.breite*1.5*(1-tt*0.4);
+          ctx.fillStyle=(j%2)?col:coll; ctx.save(); ctx.translate(pt[0],pt[1]); ctx.rotate(side*0.9 - tt*0.5);
+          ctx.beginPath(); ctx.ellipse(side*lsz*0.9,0,lsz,lsz*0.5,0,0,6.2832); ctx.fill(); ctx.restore(); }
+      } else if(p.typ==="fieder"){
+        const cx=p.x+sway*0.5, cy=b-p.h*0.5, tx=p.x+sway, ty=b-p.h;
+        ctx.strokeStyle=col; ctx.lineWidth=Math.max(1,p.breite*0.3);
+        for(let s=0;s<16;s++){ const tt=s/16, pt=qp(p.x,b,cx,cy,tx,ty,tt), fl=p.breite*1.8*(1-tt*0.5);
+          ctx.beginPath(); ctx.moveTo(pt[0],pt[1]); ctx.lineTo(pt[0]-fl,pt[1]-fl*0.4); ctx.moveTo(pt[0],pt[1]); ctx.lineTo(pt[0]+fl,pt[1]-fl*0.4); ctx.stroke(); }
+      } else { // rosette: breite Blätter fächern vom Boden
+        const bl=6; for(let j=0;j<bl;j++){ const a=(-0.9+1.8*j/(bl-1)); const lh=p.h*(0.55+0.45*(1-Math.abs(a)));
+          const tx=p.x+Math.sin(a)*p.h*0.6+sway*0.5, ty=b-lh;
+          ctx.fillStyle=(j%2)?col:coll;
+          ctx.beginPath(); ctx.moveTo(p.x-p.breite*0.5,b);
+          ctx.quadraticCurveTo(p.x+Math.sin(a)*p.h*0.3, b-lh*0.6, tx, ty);
+          ctx.quadraticCurveTo(p.x+Math.sin(a)*p.h*0.3+p.breite, b-lh*0.55, p.x+p.breite*0.5,b); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle=cold; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(p.x,b); ctx.lineTo(tx,ty); ctx.stroke(); }
+      }
+    }
+    function zeichneCarpet(t,stroem){ const b=SAND(); ctx.lineCap="round";
+      for(const c of carpet){ const sw=Math.sin(t*1.4+c.phase)*4*stroem;
+        ctx.strokeStyle=dusk(c.hell?"#5aa86a":"#2f7a4a"); ctx.lineWidth=2;
+        for(let k=-1;k<=1;k++){ ctx.beginPath(); ctx.moveTo(c.x+k*3,b+3); ctx.lineTo(c.x+k*3+sw,b+3-c.h); ctx.stroke(); } }
+    }
 
     function baueDeko() {
       deko = [];
@@ -888,6 +948,7 @@
       deko.push(schiff, hoehle);
       deko.push({ typ: "statue", x: W * 0.18 });
       deko.push({ typ: "truhe", x: W * 0.66 });
+      deko.push({ typ: "wurzel", x: W * 0.52, len: Math.min(W * 0.32, 360) });
       const steine = Math.max(5, Math.floor(W / 240));
       for (let i = 0; i < steine; i++) deko.push({ typ: "stein", x: 60 + Math.random() * (W - 120), s: 14 + Math.random() * 24 });
       const muscheln = Math.max(5, Math.floor(W / 230));
@@ -1450,7 +1511,45 @@
     function bodenSchatten(x, rw){ const b = SAND(); ctx.save();
       ctx.globalAlpha = 0.24*(1-0.45*nachtF); ctx.fillStyle = "#01131d";
       ctx.beginPath(); ctx.ellipse(x+rw*0.12, b+4, rw, rw*0.17, 0, 0, 6.2832); ctx.fill(); ctx.restore(); }
-    const DEKO_RW = { schiff:135, hoehle:92, statue:34, truhe:46, stein:0, baum:72, koralle:24, muschel:16, seestern:16, anemone:26 };
+    const DEKO_RW = { schiff:135, hoehle:92, statue:34, truhe:46, stein:0, baum:72, koralle:24, muschel:16, seestern:16, anemone:26, wurzel:150 };
+    function zeichneAst(x0,y0,x1,y1,w0,w1,col){ // ein Wurzel-Ast mit Verjuengung
+      const mx=(x0+x1)/2, my=Math.min(y0,y1)-Math.abs(x1-x0)*0.18;
+      const nx=-(y1-y0), ny=(x1-x0), nl=Math.hypot(nx,ny)||1;
+      ctx.fillStyle=col; ctx.beginPath();
+      ctx.moveTo(x0+nx/nl*w0, y0+ny/nl*w0);
+      ctx.quadraticCurveTo(mx+nx/nl*((w0+w1)/2), my+ny/nl*((w0+w1)/2), x1+nx/nl*w1, y1+ny/nl*w1);
+      ctx.lineTo(x1-nx/nl*w1, y1-ny/nl*w1);
+      ctx.quadraticCurveTo(mx-nx/nl*((w0+w1)/2), my-ny/nl*((w0+w1)/2), x0-nx/nl*w0, y0-ny/nl*w0);
+      ctx.closePath(); ctx.fill();
+      return [mx,my];
+    }
+    function zeichneWurzel(d){ const b=SAND(), L=d.len||300, x=d.x;
+      const dark=dusk("#3a2416"), mid=dusk("#5a3a22"), light=dusk("#7a5436");
+      // Hauptstamm (geschwungen) + Äste
+      const x0=x-L*0.5, x1=x+L*0.5;
+      ctx.save();
+      // Haupt-Stamm
+      zeichneAst(x0, b-6, x-L*0.05, b-L*0.34, L*0.09, L*0.055, mid);
+      zeichneAst(x-L*0.05, b-L*0.34, x1, b-L*0.05, L*0.055, L*0.085, mid);
+      // Verlauf-Highlight oben
+      zeichneAst(x0, b-10, x-L*0.05, b-L*0.34-4, L*0.045, L*0.028, light);
+      // Äste
+      zeichneAst(x-L*0.05, b-L*0.34, x-L*0.3, b-L*0.5, L*0.04, L*0.012, mid);
+      zeichneAst(x+L*0.1, b-L*0.26, x+L*0.28, b-L*0.52, L*0.035, L*0.012, mid);
+      // Rindentextur
+      ctx.strokeStyle=dark; ctx.lineWidth=2; ctx.globalAlpha=0.5;
+      for(let i=0;i<7;i++){ const u=i/7; ctx.beginPath();
+        ctx.moveTo(x0+L*u, b-6-L*0.1*Math.sin(u*3)); ctx.lineTo(x0+L*u+L*0.12, b-6-L*0.18-L*0.1*Math.sin(u*3+1)); ctx.stroke(); }
+      ctx.globalAlpha=1;
+      // Moos auf den Oberkanten (fuzzy grüne Tupfer)
+      const moos=dusk("#3f8f3a"), moosh=dusk("#66c257");
+      const rnd=(k)=>{ const v=Math.sin(k*12.9898)*43758.5453; return v-Math.floor(v); };
+      const spots=[[x-L*0.3,b-L*0.3,L*0.1],[x-L*0.05,b-L*0.36,L*0.13],[x+L*0.18,b-L*0.3,L*0.11],[x+L*0.4,b-L*0.12,L*0.1],[x-L*0.44,b-L*0.06,L*0.09]];
+      spots.forEach(([mx,my,mr],si)=>{ ctx.fillStyle=moos;
+        for(let s=0;s<18;s++){ const a=rnd(si*97+s*7)*6.28, rr=rnd(si*131+s*13)*mr; ctx.beginPath(); ctx.arc(mx+Math.cos(a)*rr, my+Math.sin(a)*rr*0.6, mr*0.22, 0,6.2832); ctx.fill(); }
+        ctx.fillStyle=moosh; for(let s=0;s<8;s++){ const a=rnd(si*61+s*17)*6.28, rr=rnd(si*43+s*5)*mr*0.7; ctx.beginPath(); ctx.arc(mx+Math.cos(a)*rr, my+Math.sin(a)*rr*0.6-mr*0.15, mr*0.16,0,6.2832); ctx.fill(); } });
+      ctx.restore();
+    }
     function zeichneDeko() {
       for (const d of deko) {
         const rw = d.typ === "stein" ? (d.s||30)*1.05 : (DEKO_RW[d.typ] || 18);
@@ -1465,6 +1564,7 @@
         else if (d.typ === "seestern") zeichneSeestern(d.x, d.farbe, d.rot);
         else if (d.typ === "anemone") zeichneAnemone(d.x, d.farbe, d.phase);
         else if (d.typ === "baum") zeichneBaum(d.x);
+        else if (d.typ === "wurzel") zeichneWurzel(d);
       }
     }
 
@@ -1691,25 +1791,18 @@
           }
         }
         ctx.restore(); }
-      // Deko (Steine, Muscheln, Statue, Truhe)
+      // Hintergrund-Pflanzen (Tiefe, hinter der Deko)
+      zeichneBgPflanzen(t, stroem);
+      // Deko (Steine, Muscheln, Statue, Truhe, Wurzel)
       zeichneDeko();
       // Blasen aus der Schatztruhe
       const truhe = deko.find(d => d.typ === "truhe");
       if (truhe && Math.random() < 0.04) blasen.push({ x: truhe.x + (Math.random()-0.5)*30, y: SAND()-40, r: 2+Math.random()*3, v: 0.6+Math.random() });
       // Sprudler-Stein: steter feiner Luftstrom (nachts schwächer)
       if (Math.random() < 0.32 * (1 - 0.6*nachtF)) blasen.push({ x: W*0.28 + (Math.random()-0.5)*9, y: SAND()-8, r: 1+Math.random()*2.2, v: 0.8+Math.random()*0.7 });
-      // Pflanzen
-      for (const p of pflanzen){ ctx.strokeStyle=p.farbe; ctx.lineCap="round";
-        const sway=Math.sin(t+p.phase)*18*stroem;
-        if (p.typ === "busch") {
-          for (let k=-2;k<=2;k++){ ctx.lineWidth=p.breite*0.8;
-            const bx=p.x+k*7, bh=p.h*(0.6+Math.abs(k)*0.08), sw=sway*(1-Math.abs(k)*0.15)+k*4;
-            ctx.beginPath(); ctx.moveTo(bx,SAND());
-            ctx.quadraticCurveTo(bx+sw*0.5,SAND()-bh*0.5,bx+sw,SAND()-bh); ctx.stroke(); }
-        } else { ctx.lineWidth=p.breite;
-          ctx.beginPath(); ctx.moveTo(p.x,SAND());
-          ctx.quadraticCurveTo(p.x+sway*0.5,SAND()-p.h*0.5,p.x+sway,SAND()-p.h); ctx.stroke(); }
-      }
+      // Pflanzen (vielfältig: Gras, Stängel, Federkraut, Rosette) + Bodendecker
+      for (const p of pflanzen) zeichnePflanze(p, t, stroem);
+      zeichneCarpet(t, stroem);
       // Krabben am Boden
       for (const k of krabben) updateKrabbe(k);
       for (const sn of schnecken) updateSchnecke(sn);
