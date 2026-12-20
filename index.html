@@ -800,15 +800,6 @@
     const cv = document.getElementById("tank"), ctx = cv.getContext("2d");
     const FOTO = true; const bgfoto = document.getElementById("bgfoto"); // Foto-Becken als Hintergrund
     const plantsHost = document.getElementById("plants");
-    // vorgezeichnete Blasen-Sprite (statt pro Blase einen Verlauf zu bauen)
-    const bubbleSpr = (function(){ const R=18, c=document.createElement("canvas"); c.width=c.height=Math.ceil(R*2*DPR);
-      const x=c.getContext("2d"); x.scale(DPR,DPR);
-      const g=x.createRadialGradient(R-R*0.35,R-R*0.4,R*0.1,R,R,R);
-      g.addColorStop(0,"rgba(255,255,255,.85)"); g.addColorStop(0.3,"rgba(205,235,255,.28)");
-      g.addColorStop(0.72,"rgba(150,200,230,.05)"); g.addColorStop(1,"rgba(130,185,218,.26)");
-      x.fillStyle=g; x.beginPath(); x.arc(R,R,R-1,0,6.2832); x.fill();
-      x.strokeStyle="rgba(255,255,255,.55)"; x.lineWidth=1; x.beginPath(); x.arc(R,R,R-1,0,6.2832); x.stroke();
-      x.fillStyle="#fff"; x.beginPath(); x.arc(R-R*0.34,R-R*0.4,R*0.24,0,6.2832); x.fill(); return c; })();
     let lastNacht = -1; // Filter nur bei Tageszeit-Änderung setzen (spart Neuberechnung)
     // Schwankende Vordergrund-Pflanzen (Weg B): nach Tiefe gestaffelt, auf dem Beckenboden
     (function(){ if(!plantsHost) return;
@@ -1013,6 +1004,15 @@
     baueDeko(); addEventListener("resize", baueDeko);
 
     function neueBlase(){ blasen.push({ x:Math.random()*W, y:H+10, r:2+Math.random()*5, v:0.5+Math.random()*1.2 }); }
+    // vorgezeichnete Blasen-Sprite (DPR ist hier bereits definiert)
+    const bubbleSpr = (function(){ const R=18, c=document.createElement("canvas"); c.width=c.height=Math.ceil(R*2*DPR);
+      const x=c.getContext("2d"); x.scale(DPR,DPR);
+      const g=x.createRadialGradient(R-R*0.35,R-R*0.4,R*0.1,R,R,R);
+      g.addColorStop(0,"rgba(255,255,255,.85)"); g.addColorStop(0.3,"rgba(205,235,255,.28)");
+      g.addColorStop(0.72,"rgba(150,200,230,.05)"); g.addColorStop(1,"rgba(130,185,218,.26)");
+      x.fillStyle=g; x.beginPath(); x.arc(R,R,R-1,0,6.2832); x.fill();
+      x.strokeStyle="rgba(255,255,255,.55)"; x.lineWidth=1; x.beginPath(); x.arc(R,R,R-1,0,6.2832); x.stroke();
+      x.fillStyle="#fff"; x.beginPath(); x.arc(R-R*0.34,R-R*0.4,R*0.24,0,6.2832); x.fill(); return c; })();
     for (let i=0;i<18;i++) neueBlase();
 
     // Farbe aufhellen (amt>0) oder abdunkeln (amt<0), -1..1
