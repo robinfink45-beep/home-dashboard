@@ -226,10 +226,8 @@
   <img id="bgfoto" src="becken.jpg" alt="">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <filter id="waterwobble" x="-5%" y="-5%" width="110%" height="110%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.009 0.013" numOctaves="2" seed="7" result="n">
-        <animate attributeName="baseFrequency" dur="22s" values="0.009 0.013;0.012 0.010;0.009 0.013" repeatCount="indefinite"/>
-      </feTurbulence>
-      <feDisplacementMap in="SourceGraphic" in2="n" scale="12" xChannelSelector="R" yChannelSelector="G"/>
+      <feTurbulence id="wobbleTurb" type="fractalNoise" baseFrequency="0.010 0.014" numOctaves="2" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="18" xChannelSelector="R" yChannelSelector="G"/>
     </filter>
   </svg>
   <canvas id="tank"></canvas>
@@ -801,6 +799,7 @@
     // ===================== AQUARIUM =====================
     const cv = document.getElementById("tank"), ctx = cv.getContext("2d");
     const FOTO = true; const bgfoto = document.getElementById("bgfoto"); // Foto-Becken als Hintergrund
+    const bgTurb = document.getElementById("wobbleTurb"); // Wasser-Wabern per Code antreiben
     let W = 0, H = 0, DPR = Math.min(window.devicePixelRatio || 1, 1.5);
     let gVignette = null, gSand = null, gWasser = null, gWasserSek = -1, gCacheH = -1;
     function resize() { W = innerWidth; H = innerHeight; cv.width = W*DPR; cv.height = H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); gCacheH = -1; }
@@ -1742,7 +1741,11 @@
       const sek = Math.floor(t);
       if (sek !== gWasserSek){ gWasser = ctx.createLinearGradient(0,0,0,H);
         gWasser.addColorStop(0, rgb(wf.top)); gWasser.addColorStop(0.55, rgb(mix(wf.top,wf.bot,0.62))); gWasser.addColorStop(1, rgb(wf.bot)); gWasserSek = sek; }
-      if (FOTO){ ctx.clearRect(0,0,W,H); if (bgfoto) bgfoto.style.filter = "url(#waterwobble) brightness(" + (1-0.5*nachtF).toFixed(2) + ") saturate(1.06)"; }
+      if (FOTO){ ctx.clearRect(0,0,W,H);
+        if (bgfoto) bgfoto.style.filter = "url(#waterwobble) brightness(" + (1-0.5*nachtF).toFixed(2) + ") saturate(1.06)";
+        // Wasser-Wabern animieren (lebendige, wogende Pflanzen)
+        if (bgTurb && (Math.floor(t*30)%2===0)){ const bx=(0.011+0.0035*Math.sin(t*0.5)).toFixed(4), by=(0.014+0.0035*Math.cos(t*0.42)).toFixed(4); bgTurb.setAttribute("baseFrequency", bx+" "+by); }
+      }
       else { ctx.fillStyle = gWasser; ctx.fillRect(0,0,W,H); }
       if (!FOTO) {
       // Wasseroberfläche oben (Lichtband + Kräuseln)
@@ -1859,7 +1862,12 @@
       }
       // Blasen
       for (const b of blasen){ b.y-=b.v; b.x+=Math.sin(b.y/40)*0.3; }
-      blasen = blasen.filter(b => b.y>-10); while (blasen.length<18) neueBlase();
+      if (FOTO){ // deutlich sichtbare Blasen-Ströme (aufsteigend)
+        if (Math.random()<0.65) blasen.push({ x: W*0.46 + (Math.random()-0.5)*16, y: H-18, r: 2.2+Math.random()*4, v: 1.1+Math.random()*1.0 });
+        if (Math.random()<0.40) blasen.push({ x: W*0.20 + (Math.random()-0.5)*22, y: H-18, r: 1.6+Math.random()*3, v: 1.0+Math.random()*0.9 });
+        if (Math.random()<0.30) blasen.push({ x: W*0.78 + (Math.random()-0.5)*20, y: H-18, r: 1.6+Math.random()*3, v: 1.0+Math.random()*0.9 });
+      }
+      blasen = blasen.filter(b => b.y>-10); while (blasen.length < (FOTO?40:18)) neueBlase();
       ctx.save();
       const bAlpha = 1 - 0.4*nachtF;
       for (const b of blasen){
