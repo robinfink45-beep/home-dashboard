@@ -18,7 +18,8 @@
       -webkit-user-select: none; user-select: none; }
 
     /* Aquarium als Hintergrund */
-    #tank { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; touch-action: none; }
+    #bgfoto { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: cover; z-index: 0; filter: url(#waterwobble); }
+    #tank { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; touch-action: none; }
     /* sanfte Abdunklung oben-links + rechts, damit Uhr/Termine lesbar sind */
     .shade { position: fixed; inset: 0; z-index: 1; pointer-events: none;
       background:
@@ -116,7 +117,7 @@
     /* ===== Handy-Ansicht (Hochformat) ===== */
     #mobil { display: none; position: fixed; inset: 0; z-index: 12; background: #06283d; color: var(--text); flex-direction: column; }
     @media (orientation: portrait) {
-      #tank, .shade, .layer, #calView { display: none !important; }
+      #tank, #bgfoto, .shade, .layer, #calView { display: none !important; }
       #mobil { display: flex; }
     }
     .m-head { padding: 18px 18px 8px; }
@@ -222,6 +223,15 @@
   </style>
 </head>
 <body>
+  <img id="bgfoto" src="becken.jpg" alt="">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="waterwobble" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.009 0.013" numOctaves="2" seed="7" result="n">
+        <animate attributeName="baseFrequency" dur="22s" values="0.009 0.013;0.012 0.010;0.009 0.013" repeatCount="indefinite"/>
+      </feTurbulence>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="12" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </svg>
   <canvas id="tank"></canvas>
   <div class="shade"></div>
 
@@ -790,6 +800,7 @@
 
     // ===================== AQUARIUM =====================
     const cv = document.getElementById("tank"), ctx = cv.getContext("2d");
+    const FOTO = true; const bgfoto = document.getElementById("bgfoto"); // Foto-Becken als Hintergrund
     let W = 0, H = 0, DPR = Math.min(window.devicePixelRatio || 1, 1.5);
     let gVignette = null, gSand = null, gWasser = null, gWasserSek = -1, gCacheH = -1;
     function resize() { W = innerWidth; H = innerHeight; cv.width = W*DPR; cv.height = H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); gCacheH = -1; }
@@ -1731,7 +1742,9 @@
       const sek = Math.floor(t);
       if (sek !== gWasserSek){ gWasser = ctx.createLinearGradient(0,0,0,H);
         gWasser.addColorStop(0, rgb(wf.top)); gWasser.addColorStop(0.55, rgb(mix(wf.top,wf.bot,0.62))); gWasser.addColorStop(1, rgb(wf.bot)); gWasserSek = sek; }
-      ctx.fillStyle = gWasser; ctx.fillRect(0,0,W,H);
+      if (FOTO){ ctx.clearRect(0,0,W,H); if (bgfoto) bgfoto.style.filter = "url(#waterwobble) brightness(" + (1-0.5*nachtF).toFixed(2) + ") saturate(1.06)"; }
+      else { ctx.fillStyle = gWasser; ctx.fillRect(0,0,W,H); }
+      if (!FOTO) {
       // Wasseroberfläche oben (Lichtband + Kräuseln)
       const surfH = 50;
       const tg = ctx.createLinearGradient(0,0,0,surfH);
@@ -1808,6 +1821,7 @@
       for (const sn of schnecken) updateSchnecke(sn);
       updateOkto();      // Oktopus lugt aus der Höhle
       zeichneSeepferd(); // Seepferdchen an der Pflanze
+      } // Ende gezeichnete Szene (im Foto-Modus übernimmt das Foto)
       // Schwebeteilchen
       for (const pt of partikel){ pt.x+=pt.vx + 0.25*Math.sin(t*0.12); pt.y+=pt.vy;
         if (pt.y>H+6){ pt.y=-6; pt.x=Math.random()*W; } if (pt.x<-6) pt.x=W+6; else if (pt.x>W+6) pt.x=-6; }
@@ -1818,7 +1832,7 @@
       for (const fo of futter) fo.y += fo.vy; futter = futter.filter(fo => fo.y < SAND());
       ctx.fillStyle="#c98a3a"; for (const fo of futter){ ctx.beginPath(); ctx.arc(fo.x,fo.y,4,0,6.2832); ctx.fill(); }
       // Quallen (treibend)
-      for (const q of quallen){ q.ph+=0.03; q.x+=q.vx; q.y+=Math.sin(q.ph)*0.3;
+      if (!FOTO) for (const q of quallen){ q.ph+=0.03; q.x+=q.vx; q.y+=Math.sin(q.ph)*0.3;
         if (q.x<-50) q.x=W+50; else if (q.x>W+50) q.x=-50; zeichneQualle(q); }
       // weiche Schatten der Fische auf dem Sand
       ctx.save(); ctx.fillStyle="#02121d";
@@ -1831,6 +1845,7 @@
       const jetzt = performance.now();
       for (const f of fische) updateFisch(f, jetzt);
       // Großtier (Rochen/Hai) gleitet selten durch
+      if (!FOTO){
       if (!gross && jetzt > grossTimer && nachtF < 0.6) spawnGross(jetzt);
       if (gross){ gross.x += gross.v * gross.dir; gross.ph += 0.045; zeichneGross(gross);
         if (gross.x < -200 || gross.x > W+200){ gross=null; grossTimer = jetzt + (35000 + Math.random()*55000); } }
@@ -1841,6 +1856,7 @@
       bodenSchatten(W * 0.5, 80); zeichneBaum(W * 0.5); // Weihnachtsbaum im Vordergrund (immer sichtbar)
       zeichneLichterkette(t); // Lichterkette oben
       zeichneSchnee();        // sanfter Schnee
+      }
       // Blasen
       for (const b of blasen){ b.y-=b.v; b.x+=Math.sin(b.y/40)*0.3; }
       blasen = blasen.filter(b => b.y>-10); while (blasen.length<18) neueBlase();
