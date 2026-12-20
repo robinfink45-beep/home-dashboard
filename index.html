@@ -1013,6 +1013,26 @@
       x.fillStyle=g; x.beginPath(); x.arc(R,R,R-1,0,6.2832); x.fill();
       x.strokeStyle="rgba(255,255,255,.55)"; x.lineWidth=1; x.beginPath(); x.arc(R,R,R-1,0,6.2832); x.stroke();
       x.fillStyle="#fff"; x.beginPath(); x.arc(R-R*0.34,R-R*0.4,R*0.24,0,6.2832); x.fill(); return c; })();
+    // --- Echte Fisch-Bilder (Foto-Modus) ---
+    const fischBilder=["fisch0.png","fisch1.png","fisch2.png","fisch3.png","fisch4.png","fisch5.png","fisch6.png","fisch7.png"];
+    const fischImg=fischBilder.map(s=>{ const im=new Image(); im.src=s; return im; });
+    const fischRel=[1.0,1.2,1.1,1.05,1.1,0.62,0.72,1.2]; // relative Groesse je Art
+    function spezies(f){ const m={clown:0,tang:1,kaiser:3,neon:5}; if(f.art&&m[f.art]!==undefined) return m[f.art]; return (typeof hashNum==="function"?hashNum(f.id||f.name||"x"):Math.floor(Math.random()*8))%8; }
+    function drawFotoFisch(c, f){
+      if(f.sprIdx===undefined) f.sprIdx=spezies(f);
+      const img=fischImg[f.sprIdx]; if(!img || !img.complete || !img.naturalWidth) return;
+      const tw=130*(f.size||1)*fischRel[f.sprIdx], sc=tw/img.naturalWidth, w=tw, h=img.naturalHeight*sc;
+      const dy=(f.prevY!=null)?(f.y-f.prevY):0; f.prevY=f.y;
+      const tgt=Math.max(-0.18,Math.min(0.18,dy*0.02)); f.tilt=(f.tilt||0)+(tgt-(f.tilt||0))*0.1;
+      const ph=f.wob||0;
+      c.save(); c.translate(f.x, f.y+Math.sin(ph*0.6)*2);
+      c.rotate((f.tilt||0)+Math.sin(ph)*0.015);
+      const sx=(f.dir>0?-1:1)*(1+0.03*Math.sin(ph*1.6)); // links-schauende Sprites: bei dir>0 spiegeln
+      c.scale(sx,1);
+      c.drawImage(img, -w/2, -h/2, w, h);
+      c.restore();
+      if(f.name){ c.save(); c.globalAlpha=0.8; c.fillStyle="#cfe8ff"; c.font=(12+4*(f.size||1))+"px -apple-system,sans-serif"; c.textAlign="center"; c.fillText((f.hunger>0.75?"🍽️ ":"")+f.name, f.x, f.y-h/2-8); c.restore(); }
+    }
     for (let i=0;i<18;i++) neueBlase();
 
     // Farbe aufhellen (amt>0) oder abdunkeln (amt<0), -1..1
@@ -1425,6 +1445,7 @@
     }
 
     function zeichneFischAuf(c, f, scl) {
+      if (FOTO && c === ctx){ drawFotoFisch(c, f); return; } // Foto-Modus: echtes Fisch-Bild
       const s=26*f.size*scl;
       let BL=s*1.12, BH=s*0.6;
       if(f.shape==="rund"){BL=s*0.95;BH=s*0.9;}
