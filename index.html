@@ -173,6 +173,12 @@
       backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: flex; align-items: center; gap: 8px; }
     .fishAdd span { font-size: 15px; color: #cfe8ff; }
     .fishAdd:active { transform: scale(.96); }
+    .feedAll { position: absolute; left: 4vw; bottom: calc(4vh + 62px); pointer-events: auto;
+      height: 46px; padding: 0 16px; border-radius: 23px; background: rgba(10,53,80,.5);
+      border: 1px solid rgba(255,255,255,.14); color: var(--text); font-size: 16px; cursor: pointer;
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: flex; align-items: center; gap: 7px; }
+    .feedAll span { font-size: 14px; color: #cfe8ff; }
+    .feedAll:active { transform: scale(.96); }
     .hint { position: absolute; bottom: 2.2vh; left: 0; right: 0; text-align: center;
       color: rgba(234,244,255,.5); font-size: 14px; }
 
@@ -211,7 +217,7 @@
       .today { margin: 12px; } .today h2 { font-size: 6vw; } .today h2 .count { font-size: 3.5vw; }
       .event .time { font-size: 5vw; } .event .title { font-size: 4.6vw; } .event .who { font-size: 3.2vw; }
       .event .time.allday { font-size: 3.5vw; } .event .del { font-size: 5vw; } .event .src { font-size: 4vw; } .empty { font-size: 4.5vw; }
-      .fishAdd { position: fixed; }
+      .fishAdd { position: fixed; } .feedAll { position: fixed; }
     }
   </style>
 </head>
@@ -235,6 +241,7 @@
       <div id="tage"></div>
     </section>
 
+    <button class="feedAll" id="feedAll">🍤 <span>Alle füttern</span></button>
     <button class="fishAdd" id="fishAdd">🐠 <span>Fisch hinzufügen</span></button>
     <div class="hint">Tippe ins Wasser, um die Fische zu füttern &nbsp;·&nbsp; ← wischen für den Kalender</div>
   </div>
@@ -828,6 +835,38 @@
       ctx.beginPath(); ctx.moveTo(-5,-12); ctx.lineTo(-5,-18); ctx.stroke(); ctx.beginPath(); ctx.moveTo(5,-12); ctx.lineTo(5,-18); ctx.stroke();
       ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(-5,-19,2.5,0,6.2832); ctx.fill(); ctx.beginPath(); ctx.arc(5,-19,2.5,0,6.2832); ctx.fill();
       ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(-5,-19,1.2,0,6.2832); ctx.fill(); ctx.beginPath(); ctx.arc(5,-19,1.2,0,6.2832); ctx.fill();
+      ctx.restore();
+    }
+
+    // Schnecke am Boden (kriecht langsam, 3D-Schale)
+    function macheSchnecke(x, dir, col) { return { x, dir, v: 0.18, t: Math.random()*6, pause: 0, col }; }
+    let schnecken = [ macheSchnecke(W*0.4, 1, "#c98a5a") ];
+    function updateSchnecke(sn) {
+      const b = SAND(); sn.t += 0.08;
+      if (sn.pause > 0) sn.pause--;
+      else { sn.x += sn.v * sn.dir;
+        if (sn.x < 30) sn.dir = 1; if (sn.x > W - 30) sn.dir = -1;
+        if (Math.random() < 0.002) sn.pause = 120 + Math.random()*180;
+        if (Math.random() < 0.0015) sn.dir *= -1; }
+      const x = Math.max(30, Math.min(W - 30, sn.x)), y = b - 5;
+      ctx.save(); ctx.globalAlpha = 0.2*(1-0.45*nachtF); ctx.fillStyle = "#01131d";
+      ctx.beginPath(); ctx.ellipse(x, b+3, 22, 4, 0, 0, 6.2832); ctx.fill(); ctx.restore();
+      ctx.save(); ctx.translate(x, y); ctx.scale(sn.dir, 1); ctx.lineCap = "round";
+      const foot = shade(sn.col, 0.22);
+      ctx.fillStyle = foot; ctx.beginPath();
+      ctx.moveTo(-20,0); ctx.quadraticCurveTo(-24,-6,-12,-7); ctx.lineTo(10,-7);
+      ctx.quadraticCurveTo(22,-7,22,0); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = foot; ctx.lineWidth = 2.4; const fuehl = Math.sin(sn.t)*2;
+      ctx.beginPath(); ctx.moveTo(18,-5); ctx.lineTo(24,-14+fuehl); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(14,-5); ctx.lineTo(20,-12-fuehl); ctx.stroke();
+      ctx.fillStyle = "#1a2b33"; ctx.beginPath(); ctx.arc(24,-14+fuehl,1.6,0,6.2832); ctx.fill();
+      ctx.beginPath(); ctx.arc(20,-12-fuehl,1.6,0,6.2832); ctx.fill();
+      const g = ctx.createRadialGradient(-4,-16,2,-2,-12,18);
+      g.addColorStop(0, shade(sn.col,0.4)); g.addColorStop(0.6, sn.col); g.addColorStop(1, shade(sn.col,-0.35));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(-2,-12,12,0,6.2832); ctx.fill();
+      ctx.strokeStyle = "rgba(60,30,10,.5)"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); for (let a=0;a<6.5;a+=0.3){ const rr=1.5+a*1.7, sx=-2+Math.cos(a)*rr, sy=-12+Math.sin(a)*rr; a?ctx.lineTo(sx,sy):ctx.moveTo(sx,sy);} ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,.25)"; ctx.beginPath(); ctx.ellipse(-6,-16,4,2.5,-0.5,0,6.2832); ctx.fill();
       ctx.restore();
     }
 
@@ -1625,6 +1664,7 @@
       }
       // Krabben am Boden
       for (const k of krabben) updateKrabbe(k);
+      for (const sn of schnecken) updateSchnecke(sn);
       updateOkto();      // Oktopus lugt aus der Höhle
       zeichneSeepferd(); // Seepferdchen an der Pflanze
       // Schwebeteilchen
@@ -1688,6 +1728,19 @@
 
     // Füttern per Tipp ins Wasser
     function futterAb(x){ for (let i=0;i<3;i++) futter.push({ x:x+(Math.random()-0.5)*30, y:20, vy:0.8+Math.random()*0.6 }); }
+    function fuettereAlle(){
+      aquariumPruefen();
+      // Futter-Regen über die ganze Breite (schön zu gucken)
+      const n = Math.max(16, fische.length * 3);
+      for (let i=0;i<n;i++) futter.push({ x: 20 + Math.random()*(W-40), y: 6+Math.random()*34, vy: 0.6+Math.random()*0.8 });
+      const jetzt = performance.now();
+      for (const f of fische){
+        f.hunger = 0; f.mouth = 1; fuetterPuffer.add(f.id);            // zuverlässig satt + gespeichert
+        if (!f.hidden && f.state !== "fliehen"){ f.state = "zumTipp"; f.tx = f.x+(Math.random()-0.5)*160; f.ty = f.y-10+Math.random()*40; f.timer = jetzt + 1800; }
+      }
+      // kurze Bestätigung am Knopf
+      const btn = document.getElementById("feedAll"); if (btn){ const sp=btn.querySelector("span"); if(sp){ const alt=sp.textContent; sp.textContent="Mahlzeit! 🐠"; setTimeout(()=>sp.textContent=alt,1600); } }
+    }
     cv.addEventListener("pointerdown", e => {
       const mx = e.clientX, my = e.clientY;
       if (kugel){ const dk = Math.hypot(kugel.x - mx, kugel.y - my); if (dk < (20 + 16*kugel.puff) + 18){ kugel.puffZiel = 1; return; } }
@@ -1768,6 +1821,7 @@
     ["f_color","f_shape","f_size"].forEach(id => document.getElementById(id).addEventListener("input", () => {
       document.getElementById("sizeVal").textContent = sizeNamen[document.getElementById("f_size").value]||"mittel"; vorschau(); }));
     document.getElementById("fishAdd").onclick = () => { document.getElementById("f_name").value=""; fiOverlay.classList.add("show"); vorschau(); };
+    document.getElementById("feedAll").onclick = fuettereAlle;
     document.getElementById("f_cancel").onclick = () => fiOverlay.classList.remove("show");
     document.getElementById("f_save").onclick = async () => {
       const body = { name:document.getElementById("f_name").value.trim()||"Fisch", color:document.getElementById("f_color").value,
