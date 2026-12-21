@@ -1018,10 +1018,20 @@
     const fischImg=fischBilder.map(s=>{ const im=new Image(); im.src=s; return im; });
     const fischRel=[1.0,1.2,1.1,1.05,1.1,0.62,0.72,1.2]; // relative Groesse je Art
     function spezies(f){ const m={clown:0,tang:1,kaiser:3,neon:5}; if(f.art&&m[f.art]!==undefined) return m[f.art]; return (typeof hashNum==="function"?hashNum(f.id||f.name||"x"):Math.floor(Math.random()*8))%8; }
+    const fischTint={}; // gecachte, leicht eingefärbte Varianten pro Art+Farbton
+    function getFischImg(f){
+      const base=fischImg[f.sprIdx]; if(!base||!base.complete||!base.naturalWidth) return null;
+      if(f.hue===undefined){ const hn=(typeof hashNum==="function")?hashNum((f.id||f.name||"x")+"h"):((Math.random()*37)|0); f.hue=(hn%37)-18; f.vSize=0.82+(((hn*7)%36)/100); }
+      const bucket=Math.round(f.hue/6)*6, key=f.sprIdx+"_"+bucket;
+      if(!fischTint[key]){ const cv=document.createElement("canvas"); cv.width=base.naturalWidth; cv.height=base.naturalHeight;
+        const x=cv.getContext("2d"); x.filter="hue-rotate("+bucket+"deg) saturate(1.06)"; x.drawImage(base,0,0); fischTint[key]=cv; }
+      return fischTint[key];
+    }
     function drawFotoFisch(c, f){
       if(f.sprIdx===undefined) f.sprIdx=spezies(f);
-      const img=fischImg[f.sprIdx]; if(!img || !img.complete || !img.naturalWidth) return;
-      const tw=58*(f.size||1)*fischRel[f.sprIdx], sc=tw/img.naturalWidth, w=tw, h=img.naturalHeight*sc;
+      const img=getFischImg(f); if(!img) return;
+      const iw=img.width, ih=img.height;
+      const tw=58*(f.size||1)*(f.vSize||1)*fischRel[f.sprIdx], sc=tw/iw, w=tw, h=ih*sc;
       const dy=(f.prevY!=null)?(f.y-f.prevY):0; f.prevY=f.y;
       const tgt=Math.max(-0.18,Math.min(0.18,dy*0.02)); f.tilt=(f.tilt||0)+(tgt-(f.tilt||0))*0.1;
       const ph=f.wob||0;
@@ -1707,8 +1717,8 @@
     }
     function waehleAktion(f, now) {
       const r = Math.random();
-      if (r < 0.16 && !gaffUhr) { gaffUhr = true; f.state = "uhr"; }
-      else if (r < 0.32 && !gaffKal) { gaffKal = true; f.state = "kalender"; }
+      if (r < 0.16 && !gaffUhr && !FOTO) { gaffUhr = true; f.state = "uhr"; }
+      else if (r < 0.32 && !gaffKal && !FOTO) { gaffKal = true; f.state = "kalender"; }
       else if (r < 0.50 && schiff && !FOTO) { f.state = "zuVersteck"; f.ziel = schiff; }
       else if (r < 0.64 && hoehle && !FOTO) { f.state = "zuVersteck"; f.ziel = hoehle; }
       else if (r < 0.86 && fische.length > 1) {
@@ -1821,10 +1831,12 @@
               ySteer = (cy-f.y)*0.02 + sy*0.5;
             }
           }
+          if (Math.abs(f.vx) < 0.35) f.vx = (f.vx>=0?1:-1)*0.35;   // nie ganz stehenbleiben
           f.x += f.vx * tempo; f.y += Math.sin(f.wob) * 0.6 + ySteer; f.dir = f.vx >= 0 ? 1 : -1;
-          // quer durchs Becken: links raus -> rechts rein (und umgekehrt)
-          const rand = 34 + 26*f.size;
-          if (f.x < -rand) f.x = W + rand; else if (f.x > W + rand) f.x = -rand;
+          // am Rand sanft abdrehen statt springen (kein Teleport-Flackern)
+          const rand = 24 + 20*f.size;
+          if (f.x < rand){ f.x = rand; f.vx = Math.abs(f.vx); }
+          else if (f.x > W - rand){ f.x = W - rand; f.vx = -Math.abs(f.vx); }
           if (f.y < 60) f.y = 60; if (f.y > SAND() - 30) f.y = SAND() - 30;
           if (Math.random() < 0.01) neuerKurs(f);
           if (Math.random() < 0.0035 * c.speed * (1 - 0.7 * nachtF)) f.burst = now + 450 + Math.random() * 550;
@@ -1864,6 +1876,13 @@
             const lg=ctx.createLinearGradient(base,0,base+170,H);
             lg.addColorStop(0,"rgba(222,246,255,"+a.toFixed(3)+")"); lg.addColorStop(1,"rgba(222,246,255,0)");
             ctx.fillStyle=lg; ctx.beginPath(); ctx.moveTo(base,0); ctx.lineTo(base+95,0); ctx.lineTo(base+240,H); ctx.lineTo(base+150,H); ctx.closePath(); ctx.fill(); }
+          // bewegte, schimmernde Wasseroberfläche oben
+          for(let i=0;i<5;i++){ const yy=5+i*8, a=(0.06-i*0.009)*(1-nachtF); if(a<=0) continue;
+            ctx.fillStyle="rgba(232,249,255,"+a.toFixed(3)+")"; ctx.beginPath(); ctx.moveTo(0,yy);
+            for(let x=0;x<=W;x+=44) ctx.lineTo(x, yy+Math.sin(x*0.018+t*1.3+i*0.7)*3.5);
+            ctx.lineTo(W,yy+9);
+            for(let x=W;x>=0;x-=44) ctx.lineTo(x, yy+9+Math.sin(x*0.018+t*1.3+i*0.7)*3.5);
+            ctx.closePath(); ctx.fill(); }
           ctx.restore(); }
       }
       else { ctx.fillStyle = gWasser; ctx.fillRect(0,0,W,H); }
