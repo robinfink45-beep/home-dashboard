@@ -1021,7 +1021,7 @@
     function drawFotoFisch(c, f){
       if(f.sprIdx===undefined) f.sprIdx=spezies(f);
       const img=fischImg[f.sprIdx]; if(!img || !img.complete || !img.naturalWidth) return;
-      const tw=130*(f.size||1)*fischRel[f.sprIdx], sc=tw/img.naturalWidth, w=tw, h=img.naturalHeight*sc;
+      const tw=58*(f.size||1)*fischRel[f.sprIdx], sc=tw/img.naturalWidth, w=tw, h=img.naturalHeight*sc;
       const dy=(f.prevY!=null)?(f.y-f.prevY):0; f.prevY=f.y;
       const tgt=Math.max(-0.18,Math.min(0.18,dy*0.02)); f.tilt=(f.tilt||0)+(tgt-(f.tilt||0))*0.1;
       const ph=f.wob||0;
