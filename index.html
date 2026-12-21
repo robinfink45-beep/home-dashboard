@@ -1051,6 +1051,23 @@
     // --- Ambient-Figuren (Krabben, Quallen, Schwarm, Hai) im Foto/Illustrations-Modus ---
     const ambImg={}; ["schwarmfisch","krabbe","qualle","hai"].forEach(n=>{ const im=new Image(); im.src=n+".png"; ambImg[n]=im; });
     let fKrabben=null, fQuallen=null, fSchwarm=null, fSchwarmT=0, fHai=null, fHaiT=0;
+    // Animierte Schatztruhe (deckt die eingebackene ab, geht ab und zu auf)
+    const truheImg={zu:new Image(), auf:new Image()}; truheImg.zu.src="truhe_zu.png"; truheImg.auf.src="truhe_auf.png";
+    let truheOffen=false, truheT=performance.now()+12000, truhePh=0;
+    function drawTruhe(t, now){
+      const cxp=W*0.723, baseY=H*0.905, tw=W*0.195;
+      if(!truheOffen && now>truheT){ truheOffen=true; truheT=now+4000;
+        for(let i=0;i<10;i++) blasen.push({x:cxp+(Math.random()-0.5)*tw*0.4, y:baseY-tw*0.45, r:2+Math.random()*3, v:1+Math.random()}); }
+      if(truheOffen && now>truheT){ truheOffen=false; truheT=now+(16000+Math.random()*18000); }
+      truhePh += ((truheOffen?1:0)-truhePh)*0.15;
+      const put=(im,alpha)=>{ if(!im.complete||!im.naturalWidth||alpha<=0.01) return; const w=tw, h=im.naturalHeight*(tw/im.naturalWidth); ctx.save(); ctx.globalAlpha=Math.min(1,alpha); ctx.drawImage(im, cxp-w/2, baseY-h, w, h); ctx.restore(); };
+      put(truheImg.zu, 1-truhePh*0.92);
+      if(truhePh>0.02){ put(truheImg.auf, truhePh);
+        ctx.save(); ctx.globalCompositeOperation="lighter"; ctx.globalAlpha=truhePh*0.5*(0.7+0.3*Math.sin(t*4));
+        const g=ctx.createRadialGradient(cxp, baseY-tw*0.42, 2, cxp, baseY-tw*0.42, tw*0.8);
+        g.addColorStop(0,"rgba(255,236,150,0.9)"); g.addColorStop(1,"rgba(255,236,150,0)");
+        ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cxp, baseY-tw*0.42, tw*0.8,0,6.2832); ctx.fill(); ctx.restore(); }
+    }
     let staub=[];
     function staubPuff(x,y){ for(let i=0;i<5;i++) staub.push({x:x+(Math.random()-0.5)*22,y:y-2,vx:(Math.random()-0.5)*0.7,vy:-0.3-Math.random()*0.5,life:1,r:3+Math.random()*4}); }
     function drawStaub(){ if(!staub.length) return; ctx.save();
@@ -1985,6 +2002,8 @@
       ctx.restore();
       // Fische (eigene Verhaltenslogik)
       const jetzt = performance.now();
+      // Animierte Truhe (auf dem Sand, hinter den Fischen)
+      if (FOTO) drawTruhe(t, jetzt);
       // Ambient-Leben (Quallen, Schwarm, Hai, Krabben) hinter den Fischen
       if (FOTO) fotoAmbient(t, jetzt);
       for (const f of fische) updateFisch(f, jetzt);
