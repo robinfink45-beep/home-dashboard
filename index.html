@@ -1025,13 +1025,52 @@
       const dy=(f.prevY!=null)?(f.y-f.prevY):0; f.prevY=f.y;
       const tgt=Math.max(-0.18,Math.min(0.18,dy*0.02)); f.tilt=(f.tilt||0)+(tgt-(f.tilt||0))*0.1;
       const ph=f.wob||0;
-      c.save(); c.translate(f.x, f.y+Math.sin(ph*0.6)*2);
-      c.rotate((f.tilt||0)+Math.sin(ph)*0.015);
-      const sx=(f.dir>0?-1:1)*(1+0.03*Math.sin(ph*1.6)); // links-schauende Sprites: bei dir>0 spiegeln
-      c.scale(sx,1);
+      const eat=(f.mouth||0)>0.3 ? 0.09*Math.abs(Math.sin(performance.now()*0.02)) : 0; // Schnapp-Puls beim Fressen
+      c.save(); c.translate(f.x, f.y+Math.sin(ph*0.6)*3);
+      c.rotate((f.tilt||0)+Math.sin(ph)*0.02);
+      const sx=(f.dir>0?-1:1)*(1+0.035*Math.sin(ph*1.7)+eat); // links-schauende Sprites: bei dir>0 spiegeln
+      const sy=1+0.025*Math.sin(ph*1.7+1)-eat*0.5;            // Atmen + Stauchung beim Schnappen
+      c.scale(sx,sy);
       c.drawImage(img, -w/2, -h/2, w, h);
       c.restore();
       if(f.name){ c.save(); c.globalAlpha=0.8; c.fillStyle="#cfe8ff"; c.font=(12+4*(f.size||1))+"px -apple-system,sans-serif"; c.textAlign="center"; c.fillText((f.hunger>0.75?"🍽️ ":"")+f.name, f.x, f.y-h/2-8); c.restore(); }
+    }
+    // --- Ambient-Figuren (Krabben, Quallen, Schwarm, Hai) im Foto/Illustrations-Modus ---
+    const ambImg={}; ["schwarmfisch","krabbe","qualle","hai"].forEach(n=>{ const im=new Image(); im.src=n+".png"; ambImg[n]=im; });
+    let fKrabben=null, fQuallen=null, fSchwarm=null, fSchwarmT=0, fHai=null, fHaiT=0;
+    function ambInit(){
+      fKrabben=[{x:W*0.3,dir:1,v:0.5,ph:Math.random()*6},{x:W*0.72,dir:-1,v:0.42,ph:Math.random()*6}];
+      fQuallen=[{x:W*0.22,y:H*0.3,ph:Math.random()*6},{x:W*0.82,y:H*0.42,ph:Math.random()*6}];
+      fSchwarmT=performance.now()+7000; fHaiT=performance.now()+28000;
+    }
+    function ambSprite(im,x,y,h,flip,rot,alpha){
+      if(!im||!im.complete||!im.naturalWidth) return;
+      const w=im.naturalWidth*(h/im.naturalHeight);
+      ctx.save(); if(alpha!=null) ctx.globalAlpha=alpha; ctx.translate(x,y); if(rot) ctx.rotate(rot); ctx.scale(flip?-1:1,1);
+      ctx.drawImage(im,-w/2,-h/2,w,h); ctx.restore();
+    }
+    function fotoAmbient(t, now){
+      if(!fKrabben) ambInit();
+      const boden=SAND();
+      // Quallen (hinter den Fischen, driften)
+      for(const q of fQuallen){ q.ph+=0.03; q.x+=Math.sin(t*0.2+q.ph)*0.4; q.y+=Math.sin(t*0.5+q.ph)*0.25;
+        if(q.x<-80)q.x=W+80; if(q.x>W+80)q.x=-80;
+        ambSprite(ambImg.qualle, q.x, q.y, 84*(1+0.07*Math.sin(q.ph*1.6)), false, Math.sin(q.ph*0.7)*0.05, 0.85); }
+      // Fischschwarm zieht vorbei
+      if(!fSchwarm && now>fSchwarmT){ const dir=Math.random()<0.5?1:-1, n=9+((Math.random()*6)|0), a=[];
+        for(let i=0;i<n;i++) a.push({ox:(Math.random()-0.5)*170,oy:(Math.random()-0.5)*75,ph:Math.random()*6});
+        fSchwarm={dir,y:H*(0.24+Math.random()*0.42),x:dir>0?-130:W+130,v:1.7+Math.random()*0.9,a}; }
+      if(fSchwarm){ fSchwarm.x+=fSchwarm.v*fSchwarm.dir;
+        for(const s of fSchwarm.a){ s.ph+=0.12; ambSprite(ambImg.schwarmfisch, fSchwarm.x+s.ox, fSchwarm.y+s.oy+Math.sin(s.ph)*3, 17, fSchwarm.dir>0, 0, 0.95); }
+        if((fSchwarm.dir>0&&fSchwarm.x>W+170)||(fSchwarm.dir<0&&fSchwarm.x<-170)){ fSchwarm=null; fSchwarmT=now+(14000+Math.random()*24000); } }
+      // Hai gleitet selten durch
+      if(!fHai && now>fHaiT){ const dir=Math.random()<0.5?1:-1; fHai={dir,y:H*(0.2+Math.random()*0.3),x:dir>0?-240:W+240,v:1.2+Math.random()*0.5,ph:0}; }
+      if(fHai){ fHai.x+=fHai.v*fHai.dir; fHai.ph+=0.04; ambSprite(ambImg.hai, fHai.x, fHai.y+Math.sin(fHai.ph)*4, 74, fHai.dir>0, Math.sin(fHai.ph)*0.02, 0.95);
+        if((fHai.dir>0&&fHai.x>W+260)||(fHai.dir<0&&fHai.x<-260)){ fHai=null; fHaiT=now+(38000+Math.random()*52000); } }
+      // Krabben am Boden
+      for(const k of fKrabben){ k.ph+=0.08; k.x+=k.v*k.dir;
+        if(k.x<42)k.dir=1; if(k.x>W-42)k.dir=-1; if(Math.random()<0.004)k.dir*=-1;
+        ambSprite(ambImg.krabbe, k.x, boden-14-Math.abs(Math.sin(k.ph))*3, 44, k.dir<0, Math.sin(k.ph)*0.05, 1); }
     }
     for (let i=0;i<18;i++) neueBlase();
 
@@ -1914,6 +1953,8 @@
       ctx.restore();
       // Fische (eigene Verhaltenslogik)
       const jetzt = performance.now();
+      // Ambient-Leben (Quallen, Schwarm, Hai, Krabben) hinter den Fischen
+      if (FOTO) fotoAmbient(t, jetzt);
       for (const f of fische) updateFisch(f, jetzt);
       // Großtier (Rochen/Hai) gleitet selten durch
       if (!FOTO){
