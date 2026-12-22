@@ -1014,10 +1014,11 @@
       x.strokeStyle="rgba(255,255,255,.55)"; x.lineWidth=1; x.beginPath(); x.arc(R,R,R-1,0,6.2832); x.stroke();
       x.fillStyle="#fff"; x.beginPath(); x.arc(R-R*0.34,R-R*0.4,R*0.24,0,6.2832); x.fill(); return c; })();
     // --- Echte Fisch-Bilder (Foto-Modus) ---
-    const fischBilder=["fisch0.png","fisch1.png","fisch2.png","fisch3.png","fisch4.png","fisch5.png","fisch6.png","fisch7.png"];
+    const fischBilder=["fisch0.png","fisch1.png","fisch2.png","fisch3.png","fisch4.png","fisch5.png","fisch6.png","fisch7.png","fisch8.png","fisch9.png","fisch10.png","fisch11.png"];
     const fischImg=fischBilder.map(s=>{ const im=new Image(); im.src=s; return im; });
-    const fischRel=[1.0,1.2,1.1,1.05,1.1,0.62,0.72,1.2]; // relative Groesse je Art
-    function spezies(f){ const m={clown:0,tang:1,kaiser:3,neon:5}; if(f.art&&m[f.art]!==undefined) return m[f.art]; return (typeof hashNum==="function"?hashNum(f.id||f.name||"x"):Math.floor(Math.random()*8))%8; }
+    const fischRel=[1.0,1.2,1.1,1.05,1.1,0.62,0.72,1.2, 1.4,1.35,0.85,1.05]; // +Koi, Pleco, Panzerwels, Fadenfisch
+    const BODEN=new Set([9,10]); // Pleco & Panzerwels = Bodenbewohner
+    function spezies(f){ const m={clown:0,tang:1,kaiser:3,neon:5}; if(f.art&&m[f.art]!==undefined) return m[f.art]; return (typeof hashNum==="function"?hashNum(f.id||f.name||"x"):Math.floor(Math.random()*12))%12; }
     const fischTint={}; // gecachte, leicht eingefärbte Varianten pro Art+Farbton
     function getFischImg(f){
       const base=fischImg[f.sprIdx]; if(!base||!base.complete||!base.naturalWidth) return null;
@@ -1764,6 +1765,23 @@
       if (FOTO && (f.hidden || f.state==="drin" || f.state==="zuVersteck" || f.state==="raus")) { f.hidden=false; f.state=null; f.ziel=null; } // keine Höhlen im Foto-Becken
       f.wob += 0.1 + 0.12 * Math.min(1.6, Math.abs(f.vx || 0.5)); f.hunger = Math.min(1, (f.hunger || 0) + 0.000002);
       f.mouth = Math.max(0, (f.mouth || 0) - 0.05); // Maul schliesst langsam
+      if (f.sprIdx===undefined) f.sprIdx=spezies(f);
+      f.boden = BODEN.has(f.sprIdx);
+      // Bodenbewohner (Pleco/Panzerwels): gründeln am Sand, langsam, kein Höhenwechsel
+      if (FOTO && f.boden && f.state!=="fliehen") {
+        if (f.depth===undefined||f.depth<0.7) f.depth=0.82;
+        if (Math.abs(f.vx||0) < 0.18) f.vx=(Math.random()<.5?-1:1)*0.3;
+        f.vx *= 0.99; f.x += f.vx * 0.5 * (1-0.5*nachtF);
+        const rr=34; if (f.x<rr){f.x=rr;f.vx=Math.abs(f.vx);} else if(f.x>W-rr){f.x=W-rr;f.vx=-Math.abs(f.vx);}
+        f.y = SAND()-13 - Math.abs(Math.sin(f.wob*0.5))*3; f.dir=f.vx>=0?1:-1;
+        if (Math.random()<0.03) staubPuff(f.x, SAND());
+        if (Math.random()<0.004) f.vx=(Math.random()<.5?-1:1)*(0.3+Math.random()*0.4);
+        zeichneFischAuf(ctx, f, 1); return;
+      }
+      // Flucht vor dem Hai (erschrecken und wegflitzen)
+      if (FOTO && fHai && f.state!=="fliehen" && Math.hypot(fHai.x-f.x, fHai.y-f.y) < 150) {
+        f.state="fliehen"; f.tx=fHai.x; f.ty=fHai.y; f.timer=now+900+Math.random()*500; f.burst=now+700;
+      }
       if (FOTO && f.y > SAND()-26 && Math.abs(f.vx||0) > 0.7 && Math.random() < 0.08) staubPuff(f.x, SAND()); // Sand aufwirbeln
       const c = charOf(f);
       const burst = (f.burst && now < f.burst) ? 1.9 : 1;
@@ -2042,8 +2060,16 @@
       ctx.restore();
       // Vignette (Tiefe)
       ctx.fillStyle=gVignette; ctx.fillRect(0,0,W,H);
-      // Nacht-Schleier
-      if (nachtF > 0.01) { ctx.fillStyle = "rgba(4,14,26," + (0.55*nachtF).toFixed(3) + ")"; ctx.fillRect(0,0,W,H); }
+      // Nacht-Stimmung: kühler Schleier + Mondlicht-Strahl
+      if (nachtF > 0.01) {
+        ctx.fillStyle = "rgba(6,18,42," + (0.5*nachtF).toFixed(3) + ")"; ctx.fillRect(0,0,W,H);
+        if (FOTO && nachtF > 0.15) { ctx.save(); ctx.globalCompositeOperation="lighter";
+          const mb=ctx.createLinearGradient(W*0.5,0,W*0.56,H*0.85);
+          mb.addColorStop(0,"rgba(150,188,238,"+(0.14*nachtF).toFixed(3)+")"); mb.addColorStop(1,"rgba(150,188,238,0)");
+          ctx.fillStyle=mb; ctx.beginPath(); ctx.moveTo(W*0.34,0); ctx.lineTo(W*0.52,0); ctx.lineTo(W*0.64,H*0.85); ctx.lineTo(W*0.4,H*0.85); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+      }
       if (!calOffen && !istPortrait()) requestAnimationFrame(frame); else aquariumLaeuft = false;
     }
     frame();
@@ -2067,6 +2093,10 @@
     cv.addEventListener("pointerdown", e => {
       const mx = e.clientX, my = e.clientY;
       if (kugel){ const dk = Math.hypot(kugel.x - mx, kugel.y - my); if (dk < (20 + 16*kugel.puff) + 18){ kugel.puffZiel = 1; return; } }
+      // Truhe antippen -> geht auf
+      if (FOTO){ const cxp=W*0.723, baseY=H*0.905, tw=W*0.195;
+        if (mx>cxp-tw*0.5 && mx<cxp+tw*0.5 && my>baseY-tw*0.95 && my<baseY+12){ truheOffen=true; truheT=performance.now()+4000;
+          for(let i=0;i<10;i++) blasen.push({x:cxp+(Math.random()-0.5)*tw*0.4, y:baseY-tw*0.45, r:2+Math.random()*3, v:1+Math.random()}); return; } }
       let hit = null, best = 1e9;
       for (const f of fische) { if (f.hidden) continue; const r = 30*f.size + 16;
         const d = Math.hypot(f.x - mx, f.y - my); if (d < r && d < best) { best = d; hit = f; } }
