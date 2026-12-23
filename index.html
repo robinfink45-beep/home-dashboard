@@ -1036,18 +1036,19 @@
       const tw=47*(f.size||1)*(f.vSize||1)*dsc*fischRel[f.sprIdx], sc=tw/iw, w=tw, h=ih*sc;
       const dx=(f.prevX!=null)?(f.x-f.prevX):0, dy=(f.prevY!=null)?(f.y-f.prevY):0; f.prevX=f.x; f.prevY=f.y;
       const spd=Math.min(1, Math.hypot(dx,dy)/1.25);        // tatsächliche Bewegung: steht der Fisch, ist er ruhig
-      const tgt=Math.max(-0.18,Math.min(0.18,dy*0.02)); f.tilt=(f.tilt||0)+(tgt-(f.tilt||0))*0.1;
+      const tgt=Math.max(-0.34,Math.min(0.34,dy*0.06)); f.tilt=(f.tilt||0)+(tgt-(f.tilt||0))*0.08; // nach oben/unten neigen
       const ph=f.wob||0;
       const eat=(f.mouth||0)>0.3 ? 0.09*Math.abs(Math.sin(performance.now()*0.02)) : 0; // Schnapp-Puls beim Fressen
       c.save(); c.globalAlpha=0.74+0.26*(f.depth!=null?f.depth:0.5); // hintere Fische diesiger
       c.translate(f.x, f.y+Math.sin(ph*0.6)*1.5*spd);
-      c.rotate(f.tilt||0);
+      c.rotate((f.dir>0?-1:1)*(f.tilt||0));  // Nase in Steig-/Sinkrichtung
       const sx=(f.dir>0?-1:1)*(1+eat); const sy=1-eat*0.5;
       c.scale(sx,sy);
       // Körper-Wellen: Bild in nahtlose senkrechte Streifen schneiden, Welle läuft zum Schwanz; Kopf bleibt ruhig
       const K=16;
-      const tt=performance.now()*0.007 + (f.sprIdx||0)*1.7 + (f.depth||0)*4; // läuft immer, je Fisch versetzt
-      const amp0=0.5+0.5*spd;              // immer etwas Bewegung, mehr beim Schwimmen
+      const beat=0.8+(((f.hue||0)+45)/90)*0.85;   // je Fisch anderes Schwanz-Tempo
+      const tt=performance.now()*0.0075*beat + (f.sprIdx||0)*1.7 + (f.depth||0)*4; // läuft immer, je Fisch versetzt
+      const amp0=(0.55+0.5*spd)*(0.8+(((f.briB||100)%17)/17)*0.6); // je Fisch andere Stärke
       let pX=Math.round(-w/2), pS=0;
       for(let i=1;i<=K;i++){
         const u=(i-0.5)/K;                 // 0 = Kopf-Seite, 1 = Schwanz
