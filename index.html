@@ -1872,18 +1872,18 @@
               ySteer = (cy-f.y)*0.02 + sy*0.5;
             }
           }
-          if (Math.abs(f.vx) < 0.3) f.vx = (f.vx>=0?1:-1)*0.3;
-          if (f.zielY===undefined || Math.random()<0.006) f.zielY = 60 + Math.random()*(SAND()-100); // neue Schwimmhöhe ansteuern
-          f.x += f.vx * tempo;
-          f.y += (f.zielY - f.y)*0.012 + ySteer + Math.sin(f.wob)*0.35; // wandert zu neuer Höhe -> im ganzen Becken verteilt
+          if (Math.abs(f.vx) < 0.4) f.vx = (f.vx>=0?1:-1)*0.4;
+          if (f.zielY===undefined || Math.random()<0.011) f.zielY = 58 + Math.random()*(SAND()-98); // öfter neue Schwimmhöhe
+          f.x += f.vx * tempo * 1.12;
+          f.y += (f.zielY - f.y)*0.017 + ySteer + Math.sin(f.wob)*0.4; // stärkerer Höhenwechsel -> lebendiger
           f.dir = f.vx >= 0 ? 1 : -1;
           // am Rand sanft abdrehen statt springen (kein Teleport-Flackern)
           const rand = 24 + 20*f.size;
           if (f.x < rand){ f.x = rand; f.vx = Math.abs(f.vx); }
           else if (f.x > W - rand){ f.x = W - rand; f.vx = -Math.abs(f.vx); }
           if (f.y < 56) f.y = 56; if (f.y > SAND() - 26) f.y = SAND() - 26;
-          if (Math.random() < 0.01) neuerKurs(f);
-          if (Math.random() < 0.0035 * c.speed * (1 - 0.7 * nachtF)) f.burst = now + 450 + Math.random() * 550;
+          if (Math.random() < 0.016) neuerKurs(f);
+          if (Math.random() < 0.006 * c.speed * (1 - 0.7 * nachtF)) f.burst = now + 450 + Math.random() * 550;
           if (Math.random() < c.action * (1 - 0.6 * nachtF)) waehleAktion(f, now);
           break;
         }
