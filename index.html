@@ -1018,11 +1018,11 @@
     const fischImg=fischBilder.map(s=>{ const im=new Image(); im.src=s; return im; });
     const fischRel=[1.0,1.2,1.1,1.05,1.1,0.62,0.72,1.2, 1.4,1.35,0.85,1.05]; // +Koi, Pleco, Panzerwels, Fadenfisch
     const BODEN=new Set([9,10]); // Pleco & Panzerwels = Bodenbewohner
-    function spezies(f){ const m={clown:0,tang:1,kaiser:3,neon:5}; if(f.art&&m[f.art]!==undefined) return m[f.art]; return (typeof hashNum==="function"?hashNum(f.id||f.name||"x"):Math.floor(Math.random()*12))%12; }
+    function spezies(f){ return (typeof hashNum==="function"?hashNum((f.id||f.name||"x")+"sp"):Math.floor(Math.random()*12))%12; } // über alle 12 Arten streuen
     const fischTint={}; // gecachte, leicht eingefärbte Varianten pro Art+Farbton
     function getFischImg(f){
       const base=fischImg[f.sprIdx]; if(!base||!base.complete||!base.naturalWidth) return null;
-      if(f.hue===undefined){ const hn=(typeof hashNum==="function")?hashNum((f.id||f.name||"x")+"h"):((Math.random()*61)|0); f.hue=(hn%61)-30; f.vSize=0.8+(((hn*7)%40)/100); f.briB=90+((hn*13)%25); }
+      if(f.hue===undefined){ const hn=(typeof hashNum==="function")?hashNum((f.id||f.name||"x")+"h"):((Math.random()*91)|0); f.hue=(hn%91)-45; f.vSize=0.72+(((hn*7)%48)/100); f.briB=88+((hn*13)%28); }
       const bucket=Math.round(f.hue/6)*6, key=f.sprIdx+"_"+bucket+"_"+f.briB;
       if(!fischTint[key]){ const cv=document.createElement("canvas"); cv.width=base.naturalWidth; cv.height=base.naturalHeight;
         const x=cv.getContext("2d"); x.filter="hue-rotate("+bucket+"deg) saturate(1.1) brightness("+(f.briB/100).toFixed(2)+")"; x.drawImage(base,0,0); fischTint[key]=cv; }
@@ -1033,7 +1033,7 @@
       const img=getFischImg(f); if(!img) return;
       const iw=img.width, ih=img.height;
       const dsc=0.52+0.95*(f.depth!=null?f.depth:0.5);  // mehr Tiefe: hinten klar kleiner, vorne größer
-      const tw=58*(f.size||1)*(f.vSize||1)*dsc*fischRel[f.sprIdx], sc=tw/iw, w=tw, h=ih*sc;
+      const tw=47*(f.size||1)*(f.vSize||1)*dsc*fischRel[f.sprIdx], sc=tw/iw, w=tw, h=ih*sc;
       const dx=(f.prevX!=null)?(f.x-f.prevX):0, dy=(f.prevY!=null)?(f.y-f.prevY):0; f.prevX=f.x; f.prevY=f.y;
       const spd=Math.min(1, Math.hypot(dx,dy)/1.25);        // tatsächliche Bewegung: steht der Fisch, ist er ruhig
       const tgt=Math.max(-0.18,Math.min(0.18,dy*0.02)); f.tilt=(f.tilt||0)+(tgt-(f.tilt||0))*0.1;
