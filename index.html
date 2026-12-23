@@ -1040,10 +1040,11 @@
       const ph=f.wob||0;
       const eat=(f.mouth||0)>0.3 ? 0.09*Math.abs(Math.sin(performance.now()*0.02)) : 0; // Schnapp-Puls beim Fressen
       c.save(); c.globalAlpha=0.74+0.26*(f.depth!=null?f.depth:0.5); // hintere Fische diesiger
-      c.translate(f.x, f.y+Math.sin(ph*0.6)*3*spd);
-      c.rotate((f.tilt||0)+Math.sin(ph)*0.02*spd);
-      const sx=(f.dir>0?-1:1)*(1+(0.04*Math.sin(ph*1.7))*spd+eat); // Wippen nur bei Bewegung
-      const sy=1+(0.028*Math.sin(ph*1.7+1))*spd-eat*0.5;
+      const weave=Math.sin(ph*1.5)*3.2*spd; // seitliches Schlängeln quer zur Richtung
+      const len=Math.hypot(dx,dy)||1, nx=-dy/len, ny=dx/len;
+      c.translate(f.x+nx*weave, f.y+ny*weave+Math.sin(ph*0.6)*2*spd);
+      c.rotate((f.tilt||0)+Math.sin(ph*1.5)*0.06*spd); // Schwänzeln statt Puls
+      const sx=(f.dir>0?-1:1)*(1+eat); const sy=1-eat*0.5; // kein Pulsieren mehr, nur Schnappen beim Fressen
       c.scale(sx,sy);
       c.drawImage(img, -w/2, -h/2, w, h);
       // Maul öffnen: gelegentlich von selbst, stärker beim Fressen
