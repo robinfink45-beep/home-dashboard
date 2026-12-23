@@ -1044,13 +1044,17 @@
       c.rotate(f.tilt||0);
       const sx=(f.dir>0?-1:1)*(1+eat); const sy=1-eat*0.5;
       c.scale(sx,sy);
-      // Körper-Wellen: Bild in senkrechte Streifen schneiden, Welle läuft zum Schwanz (rechts im Bild), Kopf bleibt ruhig
-      const K=14, sw=iw/K, dw=w/K;
-      for(let i=0;i<K;i++){
-        const u=(i+0.5)/K;                 // 0 = Kopf-Seite, 1 = Schwanz
-        const amp=u*u;                      // nur hinten wedeln
-        const oy=Math.sin(ph*1.7 - u*3.4)*6*amp*spd;   // Welle entlang des Körpers
-        c.drawImage(img, i*sw,0, sw,ih,  -w/2+i*dw, -h/2+oy, dw+0.6, h);
+      // Körper-Wellen: Bild in nahtlose senkrechte Streifen schneiden, Welle läuft zum Schwanz; Kopf bleibt ruhig
+      const K=16;
+      const tt=performance.now()*0.007 + (f.sprIdx||0)*1.7 + (f.depth||0)*4; // läuft immer, je Fisch versetzt
+      const amp0=0.5+0.5*spd;              // immer etwas Bewegung, mehr beim Schwimmen
+      let pX=Math.round(-w/2), pS=0;
+      for(let i=1;i<=K;i++){
+        const u=(i-0.5)/K;                 // 0 = Kopf-Seite, 1 = Schwanz
+        const eX=Math.round(-w/2 + (i/K)*w), eS=Math.round((i/K)*iw);
+        const oy=Math.sin(tt - u*3.6)*7*(u*u)*amp0;    // nur hinten wedeln
+        c.drawImage(img, pS,0, eS-pS,ih,  pX,-h/2+oy, eX-pX, h);
+        pX=eX; pS=eS;
       }
       // Maul öffnen: gelegentlich von selbst, stärker beim Fressen
       let mo=(f.mouth||0); if(mo<=0.3){ const g=Math.sin(performance.now()*0.0012 + (f.sprIdx||0)*2.1); mo = g>0.9 ? (g-0.9)/0.1 : 0; }
