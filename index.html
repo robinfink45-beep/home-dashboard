@@ -1032,17 +1032,18 @@
       if(f.sprIdx===undefined) f.sprIdx=spezies(f);
       const img=getFischImg(f); if(!img) return;
       const iw=img.width, ih=img.height;
-      const dsc=0.6+0.8*(f.depth!=null?f.depth:0.5);  // Tiefe: hinten kleiner, vorne größer
+      const dsc=0.52+0.95*(f.depth!=null?f.depth:0.5);  // mehr Tiefe: hinten klar kleiner, vorne größer
       const tw=58*(f.size||1)*(f.vSize||1)*dsc*fischRel[f.sprIdx], sc=tw/iw, w=tw, h=ih*sc;
-      const dy=(f.prevY!=null)?(f.y-f.prevY):0; f.prevY=f.y;
+      const dx=(f.prevX!=null)?(f.x-f.prevX):0, dy=(f.prevY!=null)?(f.y-f.prevY):0; f.prevX=f.x; f.prevY=f.y;
+      const spd=Math.min(1, Math.hypot(dx,dy)/1.25);        // tatsächliche Bewegung: steht der Fisch, ist er ruhig
       const tgt=Math.max(-0.18,Math.min(0.18,dy*0.02)); f.tilt=(f.tilt||0)+(tgt-(f.tilt||0))*0.1;
       const ph=f.wob||0;
       const eat=(f.mouth||0)>0.3 ? 0.09*Math.abs(Math.sin(performance.now()*0.02)) : 0; // Schnapp-Puls beim Fressen
-      c.save(); c.globalAlpha=0.76+0.24*(f.depth!=null?f.depth:0.5); // hintere Fische leicht diesig
-      c.translate(f.x, f.y+Math.sin(ph*0.6)*3);
-      c.rotate((f.tilt||0)+Math.sin(ph)*0.02);
-      const sx=(f.dir>0?-1:1)*(1+0.035*Math.sin(ph*1.7)+eat); // links-schauende Sprites: bei dir>0 spiegeln
-      const sy=1+0.025*Math.sin(ph*1.7+1)-eat*0.5;            // Atmen + Stauchung beim Schnappen
+      c.save(); c.globalAlpha=0.74+0.26*(f.depth!=null?f.depth:0.5); // hintere Fische diesiger
+      c.translate(f.x, f.y+Math.sin(ph*0.6)*3*spd);
+      c.rotate((f.tilt||0)+Math.sin(ph)*0.02*spd);
+      const sx=(f.dir>0?-1:1)*(1+(0.04*Math.sin(ph*1.7))*spd+eat); // Wippen nur bei Bewegung
+      const sy=1+(0.028*Math.sin(ph*1.7+1))*spd-eat*0.5;
       c.scale(sx,sy);
       c.drawImage(img, -w/2, -h/2, w, h);
       // Maul öffnen: gelegentlich von selbst, stärker beim Fressen
@@ -1871,15 +1872,16 @@
               ySteer = (cy-f.y)*0.02 + sy*0.5;
             }
           }
-          if (Math.abs(f.vx) < 0.35) f.vx = (f.vx>=0?1:-1)*0.35;   // nie ganz stehenbleiben
-          f.vy = (f.vy||0)*0.985 + (Math.random()-0.5)*0.03;        // langsames Auf/Ab -> Tiefe/Höhe wechseln
-          f.vy = Math.max(-0.7, Math.min(0.7, f.vy));
-          f.x += f.vx * tempo; f.y += Math.sin(f.wob) * 0.6 + ySteer + f.vy; f.dir = f.vx >= 0 ? 1 : -1;
+          if (Math.abs(f.vx) < 0.3) f.vx = (f.vx>=0?1:-1)*0.3;
+          if (f.zielY===undefined || Math.random()<0.006) f.zielY = 60 + Math.random()*(SAND()-100); // neue Schwimmhöhe ansteuern
+          f.x += f.vx * tempo;
+          f.y += (f.zielY - f.y)*0.012 + ySteer + Math.sin(f.wob)*0.35; // wandert zu neuer Höhe -> im ganzen Becken verteilt
+          f.dir = f.vx >= 0 ? 1 : -1;
           // am Rand sanft abdrehen statt springen (kein Teleport-Flackern)
           const rand = 24 + 20*f.size;
           if (f.x < rand){ f.x = rand; f.vx = Math.abs(f.vx); }
           else if (f.x > W - rand){ f.x = W - rand; f.vx = -Math.abs(f.vx); }
-          if (f.y < 56){ f.y = 56; f.vy = Math.abs(f.vy); } if (f.y > SAND() - 26){ f.y = SAND() - 26; f.vy = -Math.abs(f.vy); }
+          if (f.y < 56) f.y = 56; if (f.y > SAND() - 26) f.y = SAND() - 26;
           if (Math.random() < 0.01) neuerKurs(f);
           if (Math.random() < 0.0035 * c.speed * (1 - 0.7 * nachtF)) f.burst = now + 450 + Math.random() * 550;
           if (Math.random() < c.action * (1 - 0.6 * nachtF)) waehleAktion(f, now);
