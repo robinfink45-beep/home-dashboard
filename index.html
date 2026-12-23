@@ -1036,7 +1036,7 @@
       const tw=47*(f.size||1)*(f.vSize||1)*dsc*fischRel[f.sprIdx], sc=tw/iw, w=tw, h=ih*sc;
       const dx=(f.prevX!=null)?(f.x-f.prevX):0, dy=(f.prevY!=null)?(f.y-f.prevY):0; f.prevX=f.x; f.prevY=f.y;
       const spd=Math.min(1, Math.hypot(dx,dy)/1.25);        // tatsächliche Bewegung: steht der Fisch, ist er ruhig
-      const tgt=Math.max(-0.34,Math.min(0.34,dy*0.06)); f.tilt=(f.tilt||0)+(tgt-(f.tilt||0))*0.08; // nach oben/unten neigen
+      const tgt=Math.max(-0.34,Math.min(0.34,dy*-0.06)); f.tilt=(f.tilt||0)+(tgt-(f.tilt||0))*0.08; // nach oben/unten neigen (korrigiert)
       const ph=f.wob||0;
       const eat=(f.mouth||0)>0.3 ? 0.09*Math.abs(Math.sin(performance.now()*0.02)) : 0; // Schnapp-Puls beim Fressen
       c.save(); c.globalAlpha=0.74+0.26*(f.depth!=null?f.depth:0.5); // hintere Fische diesiger
@@ -1044,17 +1044,18 @@
       c.rotate((f.dir>0?-1:1)*(f.tilt||0));  // Nase in Steig-/Sinkrichtung
       const sx=(f.dir>0?-1:1)*(1+eat); const sy=1-eat*0.5;
       c.scale(sx,sy);
-      // Körper-Wellen: Bild in nahtlose senkrechte Streifen schneiden, Welle läuft zum Schwanz; Kopf bleibt ruhig
-      const K=16;
+      // Körper-Wellen: feine nahtlose Streifen, Welle nur in der hinteren Hälfte -> Gesicht/Vorderkörper starr, keine Brüche
+      const K=28;
       const beat=0.8+(((f.hue||0)+45)/90)*0.85;   // je Fisch anderes Schwanz-Tempo
       const tt=performance.now()*0.0075*beat + (f.sprIdx||0)*1.7 + (f.depth||0)*4; // läuft immer, je Fisch versetzt
-      const amp0=(0.55+0.5*spd)*(0.8+(((f.briB||100)%17)/17)*0.6); // je Fisch andere Stärke
+      const amp0=(0.6+0.5*spd)*(0.8+(((f.briB||100)%17)/17)*0.6); // je Fisch andere Stärke
       let pX=Math.round(-w/2), pS=0;
       for(let i=1;i<=K;i++){
         const u=(i-0.5)/K;                 // 0 = Kopf-Seite, 1 = Schwanz
         const eX=Math.round(-w/2 + (i/K)*w), eS=Math.round((i/K)*iw);
-        const oy=Math.sin(tt - u*3.6)*7*(u*u)*amp0;    // nur hinten wedeln
-        c.drawImage(img, pS,0, eS-pS,ih,  pX,-h/2+oy, eX-pX, h);
+        const taper=Math.max(0,(u-0.42)/0.58); const bend=taper*taper;   // erst ab hinterer Hälfte
+        const oy=Math.sin(tt - u*2.6)*6*bend*amp0;    // sanfte Welle zum Schwanz
+        c.drawImage(img, pS,0, (eS-pS)+1,ih,  pX,-h/2+oy, (eX-pX)+1, h);
         pX=eX; pS=eS;
       }
       // Maul öffnen: gelegentlich von selbst, stärker beim Fressen
